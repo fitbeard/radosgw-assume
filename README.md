@@ -123,7 +123,8 @@ Usage: radosgw-assume [OPTIONS]
 Options:
   -h, --help                Show this help message and exit
   -e, --env                 Use environment variables for configuration
-  -p, --profile PROFILE     Use a specific profile from ~/.aws/config
+  -p, --profile PROFILE     Use a specific profile from AWS config
+      --config FILE         Path to AWS config file (default: $AWS_CONFIG_FILE or ~/.aws/config)
   -v, --verbose             Show verbose output with detailed information
   -d, --duration DURATION   Session duration (default: 1h, min: 15m, max: 12h)
                             Formats: '3600' (seconds), '60m' (minutes), '1h' (hours)

@@ -25,6 +25,7 @@ const (
 type cliOptions struct {
 	action          cliAction
 	profileName     string
+	configFile      string
 	verbose         bool
 	useEnv          bool
 	showCredentials bool
@@ -183,6 +184,18 @@ func parseSharedOption(program string, args []string, index *int, options *cliOp
 		options.useEnv = true
 	case "--show-credentials":
 		options.showCredentials = true
+	case "--config":
+		if *index+1 >= len(args) || strings.HasPrefix(args[*index+1], "-") {
+			return false, true, fmt.Errorf("config flag requires a value\nUsage: %s --config FILE [-p PROFILE]", program)
+		}
+		if options.configFile != "" {
+			return false, true, fmt.Errorf("config flag specified more than once\nUse -h or --help for usage information")
+		}
+		(*index)++
+		options.configFile = args[*index]
+		if options.configFile == "" {
+			return false, true, fmt.Errorf("config file path cannot be empty")
+		}
 	case "-p", "--profile":
 		if *index+1 >= len(args) || strings.HasPrefix(args[*index+1], "-") {
 			return false, true, fmt.Errorf("profile flag requires a value\nUsage: %s -p PROFILE", program)
@@ -235,6 +248,9 @@ func validateCommandOptions(options cliOptions) error {
 func validateConfigurationSource(options cliOptions) error {
 	if options.useEnv && options.profileName != "" {
 		return fmt.Errorf("--env and --profile cannot be used together")
+	}
+	if options.useEnv && options.configFile != "" {
+		return fmt.Errorf("--env and --config cannot be used together")
 	}
 	return nil
 }

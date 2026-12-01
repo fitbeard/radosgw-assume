@@ -67,7 +67,11 @@ func (r *cliRunner) loadCLIProfile(options cliOptions) (*cliProfile, int) {
 			_, _ = fmt.Fprintln(r.stderr, "# Using configuration from environment variables")
 		}
 	} else {
-		awsConfig, err = r.loadAWSConfig()
+		if options.configFile != "" {
+			awsConfig, err = r.loadAWSConfigFromPath(options.configFile)
+		} else {
+			awsConfig, err = r.loadAWSConfig()
+		}
 		if err != nil {
 			_, _ = fmt.Fprintf(r.stderr, "Error loading AWS config: %v\n", err)
 			return nil, 1
@@ -144,7 +148,7 @@ func (r *cliRunner) reportCredentialError(err error) int {
 func (r *cliRunner) runCredentialAction(options cliOptions, result *config.AssumeRoleResult) int {
 	switch options.action {
 	case actionExec:
-		return r.runExecAction(options.command, result)
+		return r.runExecAction(options, result)
 	case actionShell:
 		return r.runShellAction(options, result)
 	case actionCredentialProcess:
@@ -163,8 +167,12 @@ func (r *cliRunner) runCredentialAction(options cliOptions, result *config.Assum
 	}
 }
 
-func (r *cliRunner) runExecAction(command []string, result *config.AssumeRoleResult) int {
-	if err := r.execCommand(command, credentialEnvironment(r.environ(), result)); err != nil {
+func (r *cliRunner) runExecAction(options cliOptions, result *config.AssumeRoleResult) int {
+	environment := credentialEnvironment(r.environ(), result)
+	if options.configFile != "" {
+		environment = environmentWithOverrides(environment, []string{"AWS_CONFIG_FILE=" + options.configFile})
+	}
+	if err := r.execCommand(options.command, environment); err != nil {
 		_, _ = fmt.Fprintf(r.stderr, "Error: %v\n", err)
 		return 1
 	}
@@ -173,6 +181,9 @@ func (r *cliRunner) runExecAction(command []string, result *config.AssumeRoleRes
 
 func (r *cliRunner) runShellAction(options cliOptions, result *config.AssumeRoleResult) int {
 	environment := shellEnvironment(r.environ(), result)
+	if options.configFile != "" {
+		environment = environmentWithOverrides(environment, []string{"AWS_CONFIG_FILE=" + options.configFile})
+	}
 	launch, err := prepareInteractiveShell(environment, !options.noPrompt)
 	if err != nil {
 		_, _ = fmt.Fprintf(r.stderr, "Error preparing interactive shell: %v\n", err)
