@@ -201,6 +201,53 @@ func TestGetCredentials_SourceProfile(t *testing.T) {
 	}
 }
 
+func TestGetCredentials_InheritsRoleSessionNameFromSourceProfile(t *testing.T) {
+	stderr := &bytes.Buffer{}
+	dependencies := newTestCredentialDependencies(t, stderr)
+	awsConfig := ini.Empty()
+	profileConfig := &config.ProfileConfig{
+		RoleArn:       "arn:aws:iam::123456789012:role/DerivedRole",
+		SourceProfile: "base",
+	}
+	sourceConfig := &config.ProfileConfig{
+		EndpointURL:         "https://storage.example.com",
+		RadosGWOIDCAuthType: "token",
+		RoleSessionName:     "inherited-session",
+	}
+
+	dependencies.resolveSourceProfile = func(gotProfile *config.ProfileConfig, gotConfig *ini.File, verboseMode bool) (*config.ProfileConfig, error) {
+		if gotProfile != profileConfig || gotConfig != awsConfig || !verboseMode {
+			t.Error("resolveSourceProfile() received unexpected arguments")
+		}
+		return sourceConfig, nil
+	}
+	dependencies.getenv = func(string) string { return "test-token" }
+	dependencies.now = func() time.Time {
+		t.Fatal("now() must not be called when role_session_name is inherited")
+		return time.Time{}
+	}
+	dependencies.assumeRole = func(_ context.Context, options sts.AssumeRoleOptions) (*config.AssumeRoleResult, error) {
+		if options.RoleSessionName != "inherited-session" {
+			t.Errorf("assumeRole() session name = %q, want inherited-session", options.RoleSessionName)
+		}
+		return &config.AssumeRoleResult{}, nil
+	}
+
+	if _, err := getCredentials(t.Context(), RequestOptions{
+		ProfileName:     "derived",
+		ProfileConfig:   profileConfig,
+		AWSConfig:       awsConfig,
+		Verbose:         true,
+		SessionDuration: time.Hour,
+		Output:          stderr,
+	}, dependencies); err != nil {
+		t.Fatalf("getCredentials() error = %v", err)
+	}
+	if !strings.Contains(stderr.String(), "# Session name: inherited-session") {
+		t.Errorf("verbose output %q does not contain inherited session name", stderr.String())
+	}
+}
+
 func TestGetCredentials_DependencyErrors(t *testing.T) {
 	tests := []struct {
 		name        string

@@ -45,7 +45,7 @@ func getCredentials(ctx context.Context, options RequestOptions, dependencies cr
 		return nil, err
 	}
 
-	roleSessionName := options.ProfileConfig.RoleSessionName
+	roleSessionName := resolvedConfig.roleSessionName
 	if roleSessionName == "" {
 		roleSessionName = fmt.Sprintf("radosgw-assume-%s", dependencies.now().UTC().Format("20060102T150405Z"))
 	}

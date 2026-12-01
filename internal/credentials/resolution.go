@@ -9,11 +9,12 @@ import (
 )
 
 type resolvedCredentialConfig struct {
-	sourceConfig *config.ProfileConfig
-	roleARN      string
-	authType     config.AuthType
-	scope        string
-	sslVerify    bool
+	sourceConfig    *config.ProfileConfig
+	roleARN         string
+	roleSessionName string
+	authType        config.AuthType
+	scope           string
+	sslVerify       bool
 }
 
 func resolveCredentialConfig(profileName string, profileConfig *config.ProfileConfig, awsConfig *ini.File, verboseMode bool, dependencies credentialDependencies) (*resolvedCredentialConfig, error) {
@@ -58,11 +59,17 @@ func resolveCredentialConfig(profileName string, profileConfig *config.ProfileCo
 		}
 	}
 
+	roleSessionName := profileConfig.RoleSessionName
+	if roleSessionName == "" {
+		roleSessionName = sourceConfig.RoleSessionName
+	}
+
 	return &resolvedCredentialConfig{
-		sourceConfig: sourceConfig,
-		roleARN:      profileConfig.RoleArn,
-		authType:     authType,
-		scope:        sourceConfig.RadosGWOIDCScope,
-		sslVerify:    sourceConfig.RadosGWSSLVerify.Enabled(),
+		sourceConfig:    sourceConfig,
+		roleARN:         profileConfig.RoleArn,
+		roleSessionName: roleSessionName,
+		authType:        authType,
+		scope:           sourceConfig.RadosGWOIDCScope,
+		sslVerify:       sourceConfig.RadosGWSSLVerify.Enabled(),
 	}, nil
 }

@@ -323,6 +323,62 @@ source_profile = base
 	}
 }
 
+func TestGetCredentials_InheritsRoleSessionNameFromNestedSourceProfile(t *testing.T) {
+	var receivedSessionName string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Errorf("ParseForm() error = %v", err)
+		}
+		receivedSessionName = r.Form.Get("RoleSessionName")
+		w.Header().Set("Content-Type", "text/xml")
+		_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="UTF-8"?>
+<AssumeRoleWithWebIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
+  <AssumeRoleWithWebIdentityResult>
+    <AssumedRoleUser>
+      <Arn>arn:aws:sts::123456789012:assumed-role/TestRole/base-session</Arn>
+      <AssumedRoleId>AROATEST:base-session</AssumedRoleId>
+    </AssumedRoleUser>
+    <Credentials>
+      <AccessKeyId>test-access-key</AccessKeyId>
+      <SecretAccessKey>test-secret-key</SecretAccessKey>
+      <SessionToken>test-session-token</SessionToken>
+      <Expiration>2030-01-01T00:00:00Z</Expiration>
+    </Credentials>
+  </AssumeRoleWithWebIdentityResult>
+  <ResponseMetadata><RequestId>test-request-id</RequestId></ResponseMetadata>
+</AssumeRoleWithWebIdentityResponse>`)
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("RADOSGW_OIDC_TOKEN", "test-token")
+
+	awsConfig, err := ini.Load([]byte(fmt.Sprintf(`[profile base]
+endpoint_url = %s
+radosgw_oidc_auth_type = token
+role_session_name = base-session
+
+[profile shared]
+source_profile = base
+
+[profile derived]
+source_profile = shared
+role_arn = arn:aws:iam::123456789012:role/TestRole
+`, server.URL)))
+	if err != nil {
+		t.Fatalf("ini.Load() error = %v", err)
+	}
+	profileConfig, err := config.GetProfileConfig("derived", awsConfig)
+	if err != nil {
+		t.Fatalf("GetProfileConfig() error = %v", err)
+	}
+
+	if _, err := GetCredentials(t.Context(), testRequestOptions("derived", profileConfig, awsConfig)); err != nil {
+		t.Fatalf("GetCredentials() error = %v", err)
+	}
+	if receivedSessionName != "base-session" {
+		t.Errorf("STS RoleSessionName = %q, want base-session", receivedSessionName)
+	}
+}
+
 func testRequestOptions(profileName string, profileConfig *config.ProfileConfig, awsConfig *ini.File) RequestOptions {
 	return RequestOptions{
 		ProfileName:     profileName,
