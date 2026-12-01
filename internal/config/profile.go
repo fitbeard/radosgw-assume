@@ -2,35 +2,32 @@ package config
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"gopkg.in/ini.v1"
 )
 
-// GetRadosGWProfiles returns a list of profiles that have RadosGW-specific configuration
+// GetRadosGWProfiles returns a sorted list of assumable RadosGW profiles.
 func GetRadosGWProfiles(awsConfig *ini.File) []string {
 	var profiles []string
 
 	for _, section := range awsConfig.Sections() {
-		sectionName := section.Name()
-		if sectionName == "DEFAULT" || sectionName == ini.DefaultSection {
+		profileName, ok := profileSectionName(section.Name())
+		if !ok {
 			continue
 		}
 
-		// Check if this is a profile section
-		profileName := sectionName
-		if strings.HasPrefix(sectionName, "profile ") {
-			profileName = strings.TrimPrefix(sectionName, "profile ")
-		}
-
-		// Direct profiles provide their endpoint locally.
-		if section.HasKey("endpoint_url") && (section.HasKey("radosgw_oidc_provider") || section.HasKey("role_arn")) {
-			profiles = append(profiles, profileName)
+		// Every assumable profile must define the role_arn it assumes.
+		if !section.HasKey("role_arn") || strings.TrimSpace(section.Key("role_arn").String()) == "" {
 			continue
 		}
-		// Inherited profiles can obtain the endpoint and OIDC settings through
-		// source_profile, but must define the role they assume themselves.
-		if !section.HasKey("source_profile") || !section.HasKey("role_arn") {
+
+		// Direct profiles define endpoint_url locally without inheriting from a source_profile.
+		if !section.HasKey("source_profile") {
+			if section.HasKey("endpoint_url") && strings.TrimSpace(section.Key("endpoint_url").String()) != "" {
+				profiles = append(profiles, profileName)
+			}
 			continue
 		}
 
@@ -38,19 +35,33 @@ func GetRadosGWProfiles(awsConfig *ini.File) []string {
 		if err := section.MapTo(profileConfig); err != nil {
 			continue
 		}
-		if profileConfig.SourceProfile == "" || profileConfig.RoleArn == "" {
+		if profileConfig.SourceProfile == "" {
+			if profileConfig.EndpointURL != "" {
+				profiles = append(profiles, profileName)
+			}
 			continue
 		}
 		resolvedConfig, err := ResolveSourceProfile(profileConfig, awsConfig, false)
 		if err != nil {
 			continue
 		}
-		if resolvedConfig.EndpointURL != "" && (resolvedConfig.RadosGWOIDCProvider != "" || resolvedConfig.RoleArn != "") {
+		if resolvedConfig.EndpointURL != "" {
 			profiles = append(profiles, profileName)
 		}
 	}
 
+	slices.Sort(profiles)
 	return profiles
+}
+
+func profileSectionName(sectionName string) (string, bool) {
+	if sectionName == "default" {
+		return "default", true
+	}
+	if profileName, found := strings.CutPrefix(sectionName, "profile "); found && profileName != "" {
+		return profileName, true
+	}
+	return "", false
 }
 
 // GetProfileConfig retrieves configuration for a specific profile
