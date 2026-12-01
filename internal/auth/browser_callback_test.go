@@ -10,18 +10,70 @@ import (
 	"time"
 )
 
+func closeTestListeners(t *testing.T, listeners []net.Listener) {
+	t.Helper()
+	t.Cleanup(func() {
+		for _, listener := range listeners {
+			_ = listener.Close()
+		}
+	})
+}
+
 func TestListenOnCallbackPorts(t *testing.T) {
 	t.Run("keeps selected port reserved", func(t *testing.T) {
-		listener, port, err := listenOnCallbackPorts("127.0.0.1", 0)
+		listeners, port, err := listenOnCallbackPorts("127.0.0.1", 0)
 		if err != nil {
 			t.Fatalf("listenOnCallbackPorts() error = %v", err)
 		}
-		t.Cleanup(func() { _ = listener.Close() })
+		closeTestListeners(t, listeners)
 
 		duplicate, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
 		if err == nil {
 			_ = duplicate.Close()
 			t.Fatal("selected callback port was not kept reserved")
+		}
+	})
+
+	t.Run("localhost binds both IPv4 and IPv6 loopback when available", func(t *testing.T) {
+		listeners, port, err := listenOnCallbackPorts(callbackListenHost, 0)
+		if err != nil {
+			t.Fatalf("listenOnCallbackPorts() error = %v", err)
+		}
+		closeTestListeners(t, listeners)
+
+		duplicateV4, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+		if err == nil {
+			_ = duplicateV4.Close()
+			t.Fatal("IPv4 loopback port was not reserved")
+		}
+
+		ipv6Probe, probeErr := net.Listen("tcp6", "[::1]:0")
+		if probeErr == nil {
+			_ = ipv6Probe.Close()
+			duplicateV6, err := net.Listen("tcp6", fmt.Sprintf("[::1]:%d", port))
+			if err == nil {
+				_ = duplicateV6.Close()
+				t.Fatal("IPv6 loopback port was not reserved")
+			}
+		}
+	})
+
+	t.Run("localhost falls back when IPv6 loopback port is busy", func(t *testing.T) {
+		occupiedV6, err := net.Listen("tcp6", "[::1]:0")
+		if err != nil {
+			t.Skipf("IPv6 loopback unavailable: %v", err)
+		}
+		t.Cleanup(func() { _ = occupiedV6.Close() })
+		occupiedPort := occupiedV6.Addr().(*net.TCPAddr).Port
+
+		listeners, port, err := listenOnCallbackPorts(callbackListenHost, occupiedPort, 0)
+		if err != nil {
+			t.Fatalf("listenOnCallbackPorts() error = %v", err)
+		}
+		closeTestListeners(t, listeners)
+
+		if port == occupiedPort {
+			t.Errorf("selected port = %d, want fallback when IPv6 loopback port is occupied", port)
 		}
 	})
 
@@ -33,11 +85,11 @@ func TestListenOnCallbackPorts(t *testing.T) {
 		t.Cleanup(func() { _ = occupied.Close() })
 		occupiedPort := occupied.Addr().(*net.TCPAddr).Port
 
-		listener, port, err := listenOnCallbackPorts("127.0.0.1", occupiedPort, 0)
+		listeners, port, err := listenOnCallbackPorts("127.0.0.1", occupiedPort, 0)
 		if err != nil {
 			t.Fatalf("listenOnCallbackPorts() error = %v", err)
 		}
-		t.Cleanup(func() { _ = listener.Close() })
+		closeTestListeners(t, listeners)
 
 		if port == occupiedPort {
 			t.Errorf("selected port = %d, want a fallback port", port)
@@ -73,6 +125,54 @@ func TestListenOnCallbackPorts(t *testing.T) {
 			t.Fatal("listenOnCallbackPorts() expected an error")
 		}
 	})
+}
+
+func TestStartBrowserCallbackServerAcceptsIPv4AndIPv6(t *testing.T) {
+	addresses := []struct {
+		name string
+		host string
+	}{
+		{name: "IPv4 loopback", host: "127.0.0.1"},
+		{name: "IPv6 loopback", host: "[::1]"},
+	}
+
+	for _, address := range addresses {
+		t.Run(address.name, func(t *testing.T) {
+			if address.host == "[::1]" {
+				probe, err := net.Listen("tcp6", "[::1]:0")
+				if err != nil {
+					t.Skipf("IPv6 loopback unavailable: %v", err)
+				}
+				_ = probe.Close()
+			}
+
+			results := make(chan browserCallbackResult, 1)
+			server, err := startBrowserCallbackServer(callbackListenHost, []int{0}, "expected-state", results)
+			if err != nil {
+				t.Fatalf("startBrowserCallbackServer() error = %v", err)
+			}
+			t.Cleanup(func() { _ = server.close() })
+
+			callbackURL := fmt.Sprintf("http://%s:%d/callback?code=test-code&state=expected-state", address.host, server.port)
+			response, err := http.Get(callbackURL) //nolint:gosec // Test exercises local loopback callback server.
+			if err != nil {
+				t.Fatalf("GET %s error = %v", callbackURL, err)
+			}
+			_ = response.Body.Close()
+
+			if response.StatusCode != http.StatusOK {
+				t.Errorf("status = %d, want %d", response.StatusCode, http.StatusOK)
+			}
+			select {
+			case result := <-results:
+				if result.code != "test-code" || result.state != "expected-state" {
+					t.Errorf("result = %+v, want test-code and expected-state", result)
+				}
+			case <-time.After(time.Second):
+				t.Fatal("timed out waiting for callback result")
+			}
+		})
+	}
 }
 
 func TestBrowserCallbackHandler(t *testing.T) {
