@@ -1,6 +1,7 @@
 package config
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -8,42 +9,48 @@ import (
 )
 
 func TestGetRadosGWProfiles(t *testing.T) {
-	configContent := `[profile test-profile]
-endpoint_url = https://test.example.com
+	configContent := `[profile zulu]
+endpoint_url = https://zulu.example.com
 radosgw_oidc_provider = https://oidc.example.com
-role_arn = arn:aws:iam::123456789012:role/TestRole
+role_arn = arn:aws:iam::123456789012:role/ZuluRole
+
+[profile base-without-role]
+endpoint_url = https://base.example.com
+radosgw_oidc_provider = https://oidc.example.com
 
 [profile incomplete-profile]
 endpoint_url = https://test2.example.com
 
-[profile another-test]
+[profile empty-role]
 endpoint_url = https://test3.example.com
-radosgw_oidc_provider = https://oidc2.example.com
+role_arn =
+
+[sso-session corp]
+endpoint_url = https://sso.example.com
+role_arn = arn:aws:iam::123456789012:role/NotAProfile
+
+[services custom]
+endpoint_url = https://services.example.com
+role_arn = arn:aws:iam::123456789012:role/NotAProfile
+
+[default]
+endpoint_url = https://default.example.com
+role_arn = arn:aws:iam::123456789012:role/DefaultRole
+
+[profile alpha]
+endpoint_url = https://alpha.example.com
+role_arn = arn:aws:iam::123456789012:role/AlphaRole
 `
 
-	config, err := ini.Load([]byte(configContent))
+	awsConfig, err := ini.Load([]byte(configContent))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	profiles := GetRadosGWProfiles(config)
-
-	expected := []string{"test-profile", "another-test"}
-	if len(profiles) != len(expected) {
-		t.Errorf("GetRadosGWProfiles() returned %d profiles, want %d", len(profiles), len(expected))
-	}
-
-	for _, expectedProfile := range expected {
-		found := false
-		for _, profile := range profiles {
-			if profile == expectedProfile {
-				found = true
-				break
-			}
-		}
-		if !found {
-			t.Errorf("GetRadosGWProfiles() missing expected profile: %s", expectedProfile)
-		}
+	profiles := GetRadosGWProfiles(awsConfig)
+	want := []string{"alpha", "default", "zulu"}
+	if !reflect.DeepEqual(profiles, want) {
+		t.Errorf("GetRadosGWProfiles() = %v, want %v", profiles, want)
 	}
 }
 
@@ -61,6 +68,11 @@ role_arn = arn:aws:iam::123456789012:role/InheritedRole
 
 [profile orphan]
 source_profile = missing
+role_arn = arn:aws:iam::123456789012:role/OrphanRole
+
+[profile orphan-with-endpoint]
+source_profile = missing
+endpoint_url = https://orphan.example.com
 role_arn = arn:aws:iam::123456789012:role/OrphanRole
 
 [profile cycle-a]
