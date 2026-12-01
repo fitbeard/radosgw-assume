@@ -169,12 +169,13 @@ radosgw-admin caps add --uid="YOUR-ADMIN-USER" --caps="roles=*"
 ```
 
 ```bash
-python scripts/manage_oidc_provider.py \
+python3 scripts/manage_oidc_provider.py \
        https://storage.example.com \
        https://kind.example.com:6443 \
        YOUR-ADMIN-USER_KEY_ID YOUR-ADMIN-USER_ACCESS_KEY \
        client_ids_kubernetes.txt \
-       thumbprints_kubernetes.txt
+       thumbprints_kubernetes.txt \
+       true
 ```
 
 ### Create IAM Role for Kubernetes Workloads
@@ -269,7 +270,7 @@ data:
     export RADOSGW_OIDC_TOKEN=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
     export VAULT_TOKEN=$(vault write -field=token auth/kubernetes/$K8S_CLUSTER/login role=vault-backup jwt=$RADOSGW_OIDC_TOKEN)
     vault operator raft snapshot save /tmp/vaultsnapshot-$DATE.snap
-    eval $(radosgw-assume -e)
+    eval "$(radosgw-assume -e)"
     aws s3 cp /tmp/vaultsnapshot-$DATE.snap s3://$S3_BUCKET/
     rm /tmp/vaultsnapshot-$DATE.snap
     echo "Completed the backup - " $DATE

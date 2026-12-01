@@ -24,7 +24,7 @@ def decode_jwt_payload(token):
         print(f"Error decoding JWT: {e}", file=sys.stderr)
         return None
 
-def get_token(provider_url, client_id, client_secret, username, password, scope="openid"):
+def get_token(provider_url, client_id, client_secret, username, password, scope="openid", ssl_verify=True):
     """Get access token using Resource Owner Password Credentials Grant"""
     
     token_endpoint = urljoin(provider_url.rstrip('/') + '/', 'protocol/openid-connect/token')
@@ -51,7 +51,7 @@ def get_token(provider_url, client_id, client_secret, username, password, scope=
         print("", file=sys.stderr)
         
         # Make the request
-        response = requests.post(token_endpoint, data=data, headers=headers, verify=False)
+        response = requests.post(token_endpoint, data=data, headers=headers, verify=ssl_verify, timeout=30)
         
         if response.status_code == 200:
             token_data = response.json()
@@ -88,7 +88,7 @@ def get_token(provider_url, client_id, client_secret, username, password, scope=
             try:
                 error_data = response.json()
                 print(f"Error: {error_data}", file=sys.stderr)
-            except:
+            except ValueError:
                 print(f"Error response: {response.text}", file=sys.stderr)
             return None
             
@@ -101,13 +101,14 @@ def main():
     PROVIDER_URL = "https://keycloak.example.com/realms/myrealm"
     CLIENT_ID = "radosgw-public"  # Use confidential client with secret
     CLIENT_SECRET = ""  # Replace with actual secret
-    USERNAME = "username"  # Replace with actual username
+    USERNAME = ""  # Replace with actual username
     PASSWORD = ""  # Replace with actual password
     SCOPE = "openid"  # Include offline_access for refresh token
+    SSL_VERIFY = True  # Set to False only for testing with self-signed certificates
     
     if len(sys.argv) > 1:
         if sys.argv[1] in ['-h', '--help']:
-            print("Usage: python get_token.py")
+            print("Usage: python3 get_token.py")
             print("")
             print("This script obtains an OIDC token using username/password authentication.")
             print("Edit the script to configure your OIDC provider settings.")
@@ -124,19 +125,19 @@ def main():
     print("", file=sys.stderr)
     
     # Validate configuration
-    if CLIENT_SECRET == "your-client-secret-here":
+    if not CLIENT_SECRET or CLIENT_SECRET == "your-client-secret-here":
         print("Please configure CLIENT_SECRET in the script", file=sys.stderr)
         sys.exit(1)
     
-    if USERNAME == "your-username":
+    if not USERNAME or USERNAME == "your-username":
         print("Please configure USERNAME in the script", file=sys.stderr)
         sys.exit(1)
         
-    if PASSWORD == "your-password":
+    if not PASSWORD or PASSWORD == "your-password":
         print("Please configure PASSWORD in the script", file=sys.stderr)
         sys.exit(1)
     
-    token = get_token(PROVIDER_URL, CLIENT_ID, CLIENT_SECRET, USERNAME, PASSWORD, SCOPE)
+    token = get_token(PROVIDER_URL, CLIENT_ID, CLIENT_SECRET, USERNAME, PASSWORD, SCOPE, ssl_verify=SSL_VERIFY)
     
     if not token:
         sys.exit(1)
