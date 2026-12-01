@@ -57,11 +57,13 @@ func (store *Store) inspect() (Summary, error) {
 		return summary, err
 	}
 
-	cacheLock, err := store.lockCache(unix.LOCK_SH)
+	cacheLock, err := store.lockCacheReadOnly()
 	if err != nil {
 		return Summary{}, err
 	}
-	defer unlockFile(cacheLock)
+	if cacheLock != nil {
+		defer unlockFile(cacheLock)
+	}
 
 	entries, err := os.ReadDir(store.directory)
 	if err != nil {
@@ -101,13 +103,22 @@ func (store *Store) clear() (ClearResult, error) {
 		return ClearResult{}, fmt.Errorf("read credential cache directory: %w", err)
 	}
 	for _, entry := range entries {
-		if entry.IsDir() || !isCredentialDataFile(entry.Name()) {
+		if entry.IsDir() {
 			continue
 		}
-		if err := os.Remove(filepath.Join(store.directory, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return ClearResult{}, fmt.Errorf("remove credential cache entry: %w", err)
+		name := entry.Name()
+		if isCredentialDataFile(name) {
+			if err := os.Remove(filepath.Join(store.directory, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return ClearResult{}, fmt.Errorf("remove credential cache entry: %w", err)
+			}
+			result.Removed++
+			continue
 		}
-		result.Removed++
+		if isPerKeyLockFile(name) {
+			if err := os.Remove(filepath.Join(store.directory, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return ClearResult{}, fmt.Errorf("remove credential cache lock: %w", err)
+			}
+		}
 	}
 	return result, nil
 }
@@ -128,16 +139,38 @@ func (store *Store) prune() error {
 	if err != nil {
 		return fmt.Errorf("read credential cache directory: %w", err)
 	}
+	validKeys := make(map[string]struct{})
+	var perKeyLocks []string
 	for _, entry := range entries {
-		if entry.IsDir() || !isCredentialDataFile(entry.Name()) {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if isPerKeyLockFile(name) {
+			perKeyLocks = append(perKeyLocks, name)
+			continue
+		}
+		if !isCredentialDataFile(name) {
 			continue
 		}
 		state := store.entryState(entry)
 		if state == entryValid {
+			if key, found := strings.CutSuffix(name, ".json"); found {
+				validKeys[key] = struct{}{}
+			}
 			continue
 		}
-		if err := os.Remove(filepath.Join(store.directory, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := os.Remove(filepath.Join(store.directory, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("remove stale credential cache entry: %w", err)
+		}
+	}
+	for _, lockName := range perKeyLocks {
+		key, _ := strings.CutSuffix(lockName, ".lock")
+		if _, active := validKeys[key]; active {
+			continue
+		}
+		if err := os.Remove(filepath.Join(store.directory, lockName)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("remove orphaned credential cache lock: %w", err)
 		}
 	}
 	return nil
@@ -205,4 +238,9 @@ func isCredentialDataFile(name string) bool {
 
 func isTemporaryCacheFile(name string) bool {
 	return strings.HasPrefix(name, ".credentials-") && strings.HasSuffix(name, ".tmp")
+}
+
+func isPerKeyLockFile(name string) bool {
+	key, found := strings.CutSuffix(name, ".lock")
+	return found && validateKey(key) == nil
 }

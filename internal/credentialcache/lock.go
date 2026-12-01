@@ -1,6 +1,7 @@
 package credentialcache
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,6 +22,22 @@ func (store *Store) lockCache(mode int) (*os.File, error) {
 		return nil, fmt.Errorf("secure credential cache management lock: %w", err)
 	}
 	if err := unix.Flock(int(lockFile.Fd()), mode); err != nil {
+		_ = lockFile.Close()
+		return nil, fmt.Errorf("lock credential cache: %w", err)
+	}
+	return lockFile, nil
+}
+
+func (store *Store) lockCacheReadOnly() (*os.File, error) {
+	lockPath := filepath.Join(store.directory, cacheLockName)
+	lockFile, err := os.Open(lockPath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("open credential cache management lock: %w", err)
+	}
+	if err := unix.Flock(int(lockFile.Fd()), unix.LOCK_SH); err != nil {
 		_ = lockFile.Close()
 		return nil, fmt.Errorf("lock credential cache: %w", err)
 	}
