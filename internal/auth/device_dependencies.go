@@ -17,7 +17,7 @@ type deviceFlowDependencies struct {
 	stderr io.Writer
 
 	generatePKCE      func(string) (string, string, string, error)
-	newHTTPClient     func(bool) *http.Client
+	newHTTPClient     func(bool, string) (*http.Client, error)
 	discoverEndpoints func(context.Context, *http.Client, string) (oidcEndpoints, error)
 	now               func() time.Time
 	sleep             func(context.Context, time.Duration) error
@@ -28,7 +28,7 @@ func newDeviceFlowDependencies() deviceFlowDependencies {
 	return deviceFlowDependencies{
 		stderr:            os.Stderr,
 		generatePKCE:      GeneratePKCE,
-		newHTTPClient:     NewHTTPClient,
+		newHTTPClient:     NewHTTPClientWithCABundle,
 		discoverEndpoints: discoverOIDCEndpoints,
 		now:               time.Now,
 		sleep:             sleepWithContext,

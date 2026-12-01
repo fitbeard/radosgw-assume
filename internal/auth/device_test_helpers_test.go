@@ -65,7 +65,7 @@ func newTestDeviceFlowDependencies(stderr io.Writer, client *http.Client) (devic
 			}
 			return testDeviceCodeVerifier, challenge, method, nil
 		},
-		newHTTPClient: func(bool) *http.Client { return client },
+		newHTTPClient: func(bool, string) (*http.Client, error) { return client, nil },
 		discoverEndpoints: func(context.Context, *http.Client, string) (oidcEndpoints, error) {
 			return oidcEndpoints{
 				deviceAuthorization: "https://oidc.example.com/device",

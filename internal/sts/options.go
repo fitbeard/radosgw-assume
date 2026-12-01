@@ -11,5 +11,6 @@ type AssumeRoleOptions struct {
 	WebIdentityToken string
 	RoleSessionName  string
 	SSLVerify        bool
+	CABundle         string
 	SessionDuration  time.Duration
 }

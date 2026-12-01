@@ -28,7 +28,7 @@ type browserFlowDependencies struct {
 	generatePKCE         func(string) (string, string, string, error)
 	startCallbackServer  func(string, chan<- browserCallbackResult) (*browserCallbackServer, error)
 	openBrowser          func(string) error
-	newHTTPClient        func(bool) *http.Client
+	newHTTPClient        func(bool, string) (*http.Client, error)
 	discoverEndpoints    func(context.Context, *http.Client, string) (oidcEndpoints, error)
 	newTimer             func(time.Duration) browserFlowTimer
 	newProgress          func() browserFlowProgress
@@ -69,7 +69,7 @@ func newBrowserFlowDependencies() browserFlowDependencies {
 			)
 		},
 		openBrowser:       openBrowser,
-		newHTTPClient:     NewHTTPClient,
+		newHTTPClient:     NewHTTPClientWithCABundle,
 		discoverEndpoints: discoverOIDCEndpoints,
 		newTimer: func(timeout time.Duration) browserFlowTimer {
 			return &realBrowserFlowTimer{timer: time.NewTimer(timeout)}
@@ -160,7 +160,10 @@ func prepareBrowserFlow(ctx context.Context, options OIDCOptions, dependencies b
 		return browserFlowSetup{}, err
 	}
 
-	client := dependencies.newHTTPClient(options.SSLVerify)
+	client, err := dependencies.newHTTPClient(options.SSLVerify, options.CABundle)
+	if err != nil {
+		return browserFlowSetup{}, err
+	}
 	endpoints, err := dependencies.discoverEndpoints(ctx, client, options.ProviderURL)
 	if err != nil {
 		return browserFlowSetup{}, err

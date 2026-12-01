@@ -64,6 +64,7 @@ radosgw_oidc_auth_type = device
 radosgw_oidc_scope = openid
 radosgw_oidc_pkce_method = S256
 radosgw_ssl_verify = true
+ca_bundle = /etc/ssl/base-ca.pem
 role_session_name = base-session
 
 [profile shared]
@@ -102,6 +103,7 @@ role_session_name = leaf-session
 		RadosGWOIDCScope:      "openid groups",
 		RadosGWOIDCPKCEMethod: "plain",
 		RadosGWSSLVerify:      "false",
+		CABundle:              "/etc/ssl/base-ca.pem",
 		RoleArn:               "arn:aws:iam::123456789012:role/LeafRole",
 		RoleSessionName:       "leaf-session",
 	}

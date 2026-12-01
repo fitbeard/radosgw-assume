@@ -99,6 +99,9 @@ func mergeProfileConfigs(sourceConfig, profileConfig *ProfileConfig) *ProfileCon
 	if profileConfig.RadosGWSSLVerify != "" {
 		mergedConfig.RadosGWSSLVerify = profileConfig.RadosGWSSLVerify
 	}
+	if profileConfig.CABundle != "" {
+		mergedConfig.CABundle = profileConfig.CABundle
+	}
 	if profileConfig.RoleArn != "" {
 		mergedConfig.RoleArn = profileConfig.RoleArn
 	}

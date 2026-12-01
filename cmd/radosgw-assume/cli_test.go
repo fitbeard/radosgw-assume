@@ -971,6 +971,49 @@ func TestCLIRunnerExplicitConfigFile(t *testing.T) {
 	}
 }
 
+func TestCLIRunnerCABundleOverrideAndPropagation(t *testing.T) {
+	runner, _, stderr := newTestCLIRunner(t)
+	awsConfig := ini.Empty()
+	profileConfig := &config.ProfileConfig{
+		EndpointURL: "https://storage.example.com",
+		RoleArn:     "arn:role",
+		CABundle:    "/etc/ssl/profile-ca.pem",
+	}
+	var requestedCABundle string
+	var executedEnv []string
+
+	runner.getenv = func(key string) string {
+		if key == "AWS_CA_BUNDLE" {
+			return "/etc/ssl/env-ca.pem"
+		}
+		return ""
+	}
+	runner.loadAWSConfig = func() (*ini.File, error) { return awsConfig, nil }
+	runner.getProfile = func(string, *ini.File) (*config.ProfileConfig, error) { return profileConfig, nil }
+	runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+		requestedCABundle = options.ProfileConfig.CABundle
+		result := testAssumeRoleResult(options.ProfileName)
+		result.CABundle = options.ProfileConfig.CABundle
+		return result, nil
+	}
+	runner.environ = func() []string { return []string{"PATH=/usr/bin"} }
+	runner.execCommand = func(_, environment []string) error {
+		executedEnv = environment
+		return nil
+	}
+
+	exitCode := runner.run("radosgw-assume", []string{"exec", "-p", "myprofile", "--", "aws", "s3", "ls"})
+	if exitCode != 0 {
+		t.Fatalf("run() exit code = %d, want 0; stderr: %s", exitCode, stderr.String())
+	}
+	if requestedCABundle != "/etc/ssl/env-ca.pem" {
+		t.Errorf("ProfileConfig.CABundle = %q, want /etc/ssl/env-ca.pem", requestedCABundle)
+	}
+	if got := environmentValue(executedEnv, "AWS_CA_BUNDLE"); got != "/etc/ssl/env-ca.pem" {
+		t.Errorf("exec child AWS_CA_BUNDLE = %q, want /etc/ssl/env-ca.pem", got)
+	}
+}
+
 func newTestCLIRunner(t *testing.T) (*cliRunner, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
 	stdout := &bytes.Buffer{}
@@ -978,6 +1021,7 @@ func newTestCLIRunner(t *testing.T) (*cliRunner, *bytes.Buffer, *bytes.Buffer) {
 	runner := &cliRunner{
 		stdout: stdout,
 		stderr: stderr,
+		getenv: func(string) string { return "" },
 		loadAWSConfig: func() (*ini.File, error) {
 			t.Fatal("unexpected loadAWSConfig() call")
 			return nil, nil

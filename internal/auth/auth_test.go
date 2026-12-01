@@ -150,11 +150,11 @@ func TestAuthenticateDeviceFlow(t *testing.T) {
 			currentTime := time.Unix(0, 0)
 			dependencies := newDeviceFlowDependencies()
 			dependencies.stderr = io.Discard
-			dependencies.newHTTPClient = func(sslVerify bool) *http.Client {
+			dependencies.newHTTPClient = func(sslVerify bool, _ string) (*http.Client, error) {
 				if !sslVerify {
 					t.Error("sslVerify = false, want true")
 				}
-				return server.Client()
+				return server.Client(), nil
 			}
 			dependencies.now = func() time.Time { return currentTime }
 			dependencies.sleep = func(_ context.Context, duration time.Duration) error {

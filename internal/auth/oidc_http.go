@@ -31,6 +31,16 @@ func NewHTTPClient(sslVerify bool) *http.Client {
 	return httpclient.New(sslVerify, OIDCRequestTimeout)
 }
 
+// NewHTTPClientWithCABundle creates a bounded HTTP client with optional SSL
+// verification and an optional custom CA bundle PEM file.
+func NewHTTPClientWithCABundle(sslVerify bool, caBundle string) (*http.Client, error) {
+	return httpclient.NewWithOptions(httpclient.Options{
+		VerifyTLS:      sslVerify,
+		CABundlePath:   caBundle,
+		RequestTimeout: OIDCRequestTimeout,
+	})
+}
+
 func postOIDCForm(ctx context.Context, client *http.Client, endpoint string, data url.Values) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(data.Encode()))
 	if err != nil {

@@ -15,6 +15,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 		wantScope       string
 		wantPKCEMethod  PKCEMethod
 		wantSSLVerify   SSLVerification
+		wantCABundle    string
 		wantRoleARN     string
 		wantSessionName string
 		wantErrContain  string
@@ -54,6 +55,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 				"RADOSGW_OIDC_SCOPE":        "openid profile",
 				"RADOSGW_OIDC_PKCE_METHOD":  "plain",
 				"RADOSGW_SSL_VERIFY":        "false",
+				"AWS_CA_BUNDLE":             "/etc/ssl/custom-ca.pem",
 				"RADOSGW_ROLE_ARN":          "arn:aws:iam::123456789012:role/TestRole",
 				"RADOSGW_ROLE_SESSION_NAME": "custom-session",
 			},
@@ -62,6 +64,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			wantScope:       "openid profile",
 			wantPKCEMethod:  PKCEMethodPlain,
 			wantSSLVerify:   SSLVerificationFalse,
+			wantCABundle:    "/etc/ssl/custom-ca.pem",
 			wantRoleARN:     "arn:aws:iam::123456789012:role/TestRole",
 			wantSessionName: "custom-session",
 		},
@@ -175,6 +178,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 				"RADOSGW_OIDC_SCOPE",
 				"RADOSGW_OIDC_PKCE_METHOD",
 				"RADOSGW_SSL_VERIFY",
+				"AWS_CA_BUNDLE",
 				"RADOSGW_ROLE_ARN",
 				"RADOSGW_ROLE_SESSION_NAME",
 			} {
@@ -215,6 +219,9 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			}
 			if profileConfig.RadosGWSSLVerify != test.wantSSLVerify {
 				t.Errorf("GetProfileConfigFromEnv() ssl_verify = %v, want %v", profileConfig.RadosGWSSLVerify, test.wantSSLVerify)
+			}
+			if profileConfig.CABundle != test.wantCABundle {
+				t.Errorf("GetProfileConfigFromEnv() ca_bundle = %q, want %q", profileConfig.CABundle, test.wantCABundle)
 			}
 			if profileConfig.RoleArn != test.wantRoleARN {
 				t.Errorf("GetProfileConfigFromEnv() role_arn = %v, want %v", profileConfig.RoleArn, test.wantRoleARN)

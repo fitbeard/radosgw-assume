@@ -22,6 +22,7 @@ type cacheKeyInput struct {
 	OIDCScope         string                 `json:"oidc_scope"`
 	OIDCPKCEMethod    config.PKCEMethod      `json:"oidc_pkce_method"`
 	SSLVerify         config.SSLVerification `json:"ssl_verify"`
+	CABundle          string                 `json:"ca_bundle,omitempty"`
 	RoleARN           string                 `json:"role_arn"`
 	RoleSessionName   string                 `json:"role_session_name"`
 	SessionDuration   int64                  `json:"session_duration_nanoseconds"`
@@ -51,6 +52,7 @@ func Key(profileName string, profileConfig *config.ProfileConfig, sessionDuratio
 		OIDCScope:         normalizedConfig.RadosGWOIDCScope,
 		OIDCPKCEMethod:    normalizedConfig.RadosGWOIDCPKCEMethod,
 		SSLVerify:         normalizedConfig.RadosGWSSLVerify,
+		CABundle:          normalizedConfig.CABundle,
 		RoleARN:           normalizedConfig.RoleArn,
 		RoleSessionName:   normalizedConfig.RoleSessionName,
 		SessionDuration:   int64(sessionDuration),

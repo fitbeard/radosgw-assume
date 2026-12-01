@@ -64,6 +64,7 @@ func getCredentials(ctx context.Context, options RequestOptions, dependencies cr
 		WebIdentityToken: accessToken,
 		RoleSessionName:  roleSessionName,
 		SSLVerify:        resolvedConfig.sslVerify,
+		CABundle:         resolvedConfig.caBundle,
 		SessionDuration:  options.SessionDuration,
 	})
 	if err != nil {
@@ -75,5 +76,6 @@ func getCredentials(ctx context.Context, options RequestOptions, dependencies cr
 	}
 
 	result.ProfileName = options.ProfileName
+	result.CABundle = resolvedConfig.caBundle
 	return result, nil
 }

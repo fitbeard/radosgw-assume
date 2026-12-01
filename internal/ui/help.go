@@ -77,6 +77,7 @@ func FprintUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_SCOPE         - OIDC scope (optional, default: openid, ignored for token auth)")
 	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_PKCE_METHOD   - PKCE method: S256|plain (optional, default: S256)")
 	_, _ = fmt.Fprintln(w, "  RADOSGW_SSL_VERIFY         - SSL verification: true|false|1|0 (optional, default: true)")
+	_, _ = fmt.Fprintln(w, "  AWS_CA_BUNDLE              - Custom PEM CA certificate bundle path (optional)")
 	_, _ = fmt.Fprintln(w)
 	_, _ = fmt.Fprintln(w, "Configuration:")
 	_, _ = fmt.Fprintln(w, "  Edit ~/.aws/config with RadosGW and OIDC settings")

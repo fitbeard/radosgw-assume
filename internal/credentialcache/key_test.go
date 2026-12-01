@@ -32,6 +32,7 @@ func TestKey(t *testing.T) {
 		{name: "scope", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RadosGWOIDCScope = "openid email" }, duration: time.Hour},
 		{name: "PKCE", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RadosGWOIDCPKCEMethod = "plain" }, duration: time.Hour},
 		{name: "TLS", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RadosGWSSLVerify = "false" }, duration: time.Hour},
+		{name: "CA bundle", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.CABundle = "/etc/ssl/custom-ca.pem" }, duration: time.Hour},
 		{name: "role", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RoleArn = "arn:other" }, duration: time.Hour},
 		{name: "session", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RoleSessionName = "other-session" }, duration: time.Hour},
 		{name: "duration", profile: "profile", duration: 2 * time.Hour},

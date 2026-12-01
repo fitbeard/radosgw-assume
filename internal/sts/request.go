@@ -20,9 +20,18 @@ func AssumeRoleWithWebIdentity(ctx context.Context, options AssumeRoleOptions) (
 }
 
 func assumeRoleWithWebIdentity(ctx context.Context, options AssumeRoleOptions, requestTimeout time.Duration) (*config.AssumeRoleResult, error) {
+	httpClient, err := httpclient.NewWithOptions(httpclient.Options{
+		VerifyTLS:      options.SSLVerify,
+		CABundlePath:   options.CABundle,
+		RequestTimeout: requestTimeout,
+	})
+	if err != nil {
+		return nil, err
+	}
+
 	cfg := aws.Config{
 		Credentials: aws.AnonymousCredentials{},
-		HTTPClient:  httpclient.New(options.SSLVerify, requestTimeout),
+		HTTPClient:  httpClient,
 		Region:      "us-east-1",
 	}
 

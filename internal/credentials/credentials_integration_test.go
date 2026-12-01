@@ -3,11 +3,13 @@ package credentials
 import (
 	"bytes"
 	"context"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -417,6 +419,54 @@ role_arn = arn:aws:iam::123456789012:role/TestRole
 		if !strings.Contains(output.String(), want) {
 			t.Errorf("output = %q, want %q", output.String(), want)
 		}
+	}
+}
+
+func TestGetCredentials_CustomCABundle(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/xml")
+		_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="UTF-8"?>
+<AssumeRoleWithWebIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
+  <AssumeRoleWithWebIdentityResult>
+    <AssumedRoleUser>
+      <Arn>arn:aws:sts::123456789012:assumed-role/TestRole/ca-session</Arn>
+      <AssumedRoleId>AROATEST:ca-session</AssumedRoleId>
+    </AssumedRoleUser>
+    <Credentials>
+      <AccessKeyId>test-access-key</AccessKeyId>
+      <SecretAccessKey>test-secret-key</SecretAccessKey>
+      <SessionToken>test-session-token</SessionToken>
+      <Expiration>2030-01-01T00:00:00Z</Expiration>
+    </Credentials>
+  </AssumeRoleWithWebIdentityResult>
+  <ResponseMetadata><RequestId>test-request-id</RequestId></ResponseMetadata>
+</AssumeRoleWithWebIdentityResponse>`)
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("RADOSGW_OIDC_TOKEN", "test-token")
+
+	caBundlePath := filepath.Join(t.TempDir(), "ca.pem")
+	pemBytes := pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: server.Certificate().Raw,
+	})
+	if err := os.WriteFile(caBundlePath, pemBytes, 0o600); err != nil {
+		t.Fatalf("write CA bundle: %v", err)
+	}
+
+	profileConfig := &config.ProfileConfig{
+		EndpointURL:         server.URL,
+		RoleArn:             "arn:aws:iam::123456789012:role/TestRole",
+		RadosGWOIDCAuthType: config.AuthTypeToken,
+		CABundle:            caBundlePath,
+	}
+
+	result, err := GetCredentials(t.Context(), testRequestOptions("ca-profile", profileConfig, ini.Empty()))
+	if err != nil {
+		t.Fatalf("GetCredentials() with custom CA bundle error = %v", err)
+	}
+	if result.AccessKeyID != "test-access-key" || result.CABundle != caBundlePath {
+		t.Errorf("GetCredentials() = (%q, ca=%q), want test-access-key and %q", result.AccessKeyID, result.CABundle, caBundlePath)
 	}
 }
 

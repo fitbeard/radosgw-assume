@@ -177,6 +177,7 @@ Environment Variables (when using -e/--env):
   RADOSGW_OIDC_SCOPE         - OIDC scope (optional, default: openid, ignored for token auth)
   RADOSGW_OIDC_PKCE_METHOD   - PKCE method: S256|plain (optional, default: S256)
   RADOSGW_SSL_VERIFY         - SSL verification: true|false|1|0 (optional, default: true)
+  AWS_CA_BUNDLE              - Custom PEM CA certificate bundle path (optional)
 
 Configuration:
   Edit ~/.aws/config with RadosGW and OIDC settings
@@ -399,6 +400,7 @@ export RADOSGW_OIDC_AUTH_TYPE="device"        # device|browser|token
 export RADOSGW_OIDC_SCOPE="openid"            # Optional
 export RADOSGW_OIDC_PKCE_METHOD="S256"        # Optional: S256 (default) or plain
 export RADOSGW_SSL_VERIFY="true"              # Optional
+export AWS_CA_BUNDLE="/path/to/ca-bundle.pem" # Optional: custom PEM CA bundle
 ```
 
 ## Examples

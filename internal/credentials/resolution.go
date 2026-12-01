@@ -15,6 +15,7 @@ type resolvedCredentialConfig struct {
 	authType        config.AuthType
 	scope           string
 	sslVerify       bool
+	caBundle        string
 }
 
 func resolveCredentialConfig(profileName string, profileConfig *config.ProfileConfig, awsConfig *ini.File, verboseMode bool, dependencies credentialDependencies) (*resolvedCredentialConfig, error) {
@@ -76,5 +77,6 @@ func resolveCredentialConfig(profileName string, profileConfig *config.ProfileCo
 		authType:        authType,
 		scope:           sourceConfig.RadosGWOIDCScope,
 		sslVerify:       sourceConfig.RadosGWSSLVerify.Enabled(),
+		caBundle:        sourceConfig.CABundle,
 	}, nil
 }
