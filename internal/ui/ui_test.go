@@ -53,6 +53,7 @@ func TestFprintUsageRequiresProfileFlag(t *testing.T) {
 		"radosgw-assume cache <status|clear>",
 		"-p, --profile PROFILE",
 		"-c, --config FILE",
+		"-V, --version",
 		"exec                      Run a command with temporary credentials",
 		"shell                     Start an interactive shell with temporary credentials",
 		"credential-process        Emit AWS process credential provider JSON",

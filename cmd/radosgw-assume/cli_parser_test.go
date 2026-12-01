@@ -40,6 +40,26 @@ func TestParseCLIArguments(t *testing.T) {
 			},
 		},
 		{
+			name: "inline equals options",
+			args: []string{"--profile=profile", "--config=/tmp/aws-config", "--duration=2h", "--session=test-session"},
+			want: cliOptions{
+				profileName:     "profile",
+				configFile:      "/tmp/aws-config",
+				sessionDuration: 2 * time.Hour,
+				sessionName:     "test-session",
+			},
+		},
+		{
+			name: "short inline equals options",
+			args: []string{"-p=profile", "-c=/tmp/aws-config", "-d=3600", "-s=test-session"},
+			want: cliOptions{
+				profileName:     "profile",
+				configFile:      "/tmp/aws-config",
+				sessionDuration: time.Hour,
+				sessionName:     "test-session",
+			},
+		},
+		{
 			name: "environment options",
 			args: []string{"-v", "-e", "--show-credentials"},
 			want: cliOptions{verbose: true, useEnv: true, showCredentials: true, sessionDuration: time.Hour},
@@ -53,6 +73,26 @@ func TestParseCLIArguments(t *testing.T) {
 			name: "version",
 			args: []string{"version"},
 			want: cliOptions{action: actionVersion, sessionDuration: time.Hour},
+		},
+		{
+			name: "version help",
+			args: []string{"version", "--help"},
+			want: cliOptions{action: actionHelp, sessionDuration: time.Hour},
+		},
+		{
+			name: "short version flag",
+			args: []string{"-V"},
+			want: cliOptions{action: actionVersion, sessionDuration: time.Hour},
+		},
+		{
+			name: "long version flag",
+			args: []string{"--version"},
+			want: cliOptions{action: actionVersion, sessionDuration: time.Hour},
+		},
+		{
+			name: "version flag help",
+			args: []string{"--version", "-h"},
+			want: cliOptions{action: actionHelp, sessionDuration: time.Hour},
 		},
 		{
 			name: "profile named version",
@@ -204,6 +244,12 @@ func TestParseCLIArgumentsErrors(t *testing.T) {
 		{name: "unknown flag", args: []string{"--unknown"}, wantMessage: "unknown flag '--unknown'"},
 		{name: "positional profile", args: []string{"profile"}, wantMessage: "unexpected argument 'profile': select a profile with -p or --profile"},
 		{name: "version with options", args: []string{"version", "--verbose"}, wantMessage: "unexpected argument 'version'"},
+		{name: "version flag with extra arg", args: []string{"--version", "--verbose"}, wantMessage: "unexpected argument '--verbose'"},
+		{name: "inline empty profile", args: []string{"--profile="}, wantMessage: "profile name cannot be empty"},
+		{name: "inline empty config", args: []string{"--config="}, wantMessage: "config file path cannot be empty"},
+		{name: "inline empty duration", args: []string{"--duration="}, wantMessage: "duration flag requires a value"},
+		{name: "inline empty session", args: []string{"--session="}, wantMessage: "invalid session name ''"},
+		{name: "boolean flag with inline value", args: []string{"--verbose=true"}, wantMessage: "flag '--verbose' does not accept a value"},
 		{name: "exec missing delimiter and command", args: []string{"exec", "--profile", "profile"}, wantMessage: "exec requires a command after '--'"},
 		{name: "exec missing command", args: []string{"exec", "--profile", "profile", "--"}, wantMessage: "exec requires a command after '--'"},
 		{name: "exec command without delimiter", args: []string{"exec", "--profile", "profile", "aws", "s3", "ls"}, wantMessage: "unexpected exec argument 'aws': command must follow '--'"},

@@ -53,6 +53,17 @@ func parseCLIArguments(program string, args []string) (cliOptions, error) {
 			if len(args) == 1 {
 				return newCLIOptions(actionVersion), nil
 			}
+			if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") {
+				return newCLIOptions(actionHelp), nil
+			}
+		case "-V", "--version":
+			if len(args) == 1 {
+				return newCLIOptions(actionVersion), nil
+			}
+			if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") {
+				return newCLIOptions(actionHelp), nil
+			}
+			return cliOptions{}, fmt.Errorf("unexpected argument '%s'\nUsage: %s --version", args[1], program)
 		}
 	}
 
@@ -170,50 +181,68 @@ func parseCommandOptions(program string, args []string, action cliAction, handle
 }
 
 func parseSharedOption(program string, args []string, index *int, options *cliOptions) (done, handled bool, err error) {
-	switch args[*index] {
+	flagName, inlineValue, hasInlineValue := splitOptionArgument(args[*index])
+	switch flagName {
 	case "-h", "--help":
+		if hasInlineValue {
+			return false, true, unexpectedOptionValueError(flagName)
+		}
 		options.action = actionHelp
 		return true, true, nil
 	case "-v", "--verbose":
+		if hasInlineValue {
+			return false, true, unexpectedOptionValueError(flagName)
+		}
 		options.verbose = true
 	case "--no-prompt":
+		if hasInlineValue {
+			return false, true, unexpectedOptionValueError(flagName)
+		}
 		options.noPrompt = true
 	case "--no-cache":
+		if hasInlineValue {
+			return false, true, unexpectedOptionValueError(flagName)
+		}
 		options.noCache = true
 	case "-e", "--env":
+		if hasInlineValue {
+			return false, true, unexpectedOptionValueError(flagName)
+		}
 		options.useEnv = true
 	case "--show-credentials":
+		if hasInlineValue {
+			return false, true, unexpectedOptionValueError(flagName)
+		}
 		options.showCredentials = true
 	case "-c", "--config":
-		if *index+1 >= len(args) || strings.HasPrefix(args[*index+1], "-") {
-			return false, true, fmt.Errorf("config flag requires a value\nUsage: %s -c FILE [-p PROFILE]", program)
-		}
 		if options.configFile != "" {
 			return false, true, fmt.Errorf("config flag specified more than once\nUse -h or --help for usage information")
 		}
-		(*index)++
-		options.configFile = args[*index]
-		if options.configFile == "" {
+		configFile, ok := optionValue(args, index, inlineValue, hasInlineValue, true)
+		if !ok {
+			return false, true, fmt.Errorf("config flag requires a value\nUsage: %s -c FILE [-p PROFILE]", program)
+		}
+		if configFile == "" {
 			return false, true, fmt.Errorf("config file path cannot be empty")
 		}
+		options.configFile = configFile
 	case "-p", "--profile":
-		if *index+1 >= len(args) || strings.HasPrefix(args[*index+1], "-") {
-			return false, true, fmt.Errorf("profile flag requires a value\nUsage: %s -p PROFILE", program)
-		}
 		if options.profileName != "" {
 			return false, true, fmt.Errorf("profile flag specified more than once\nUse -h or --help for usage information")
 		}
-		(*index)++
-		options.profileName = args[*index]
-		if options.profileName == "" {
+		profileName, ok := optionValue(args, index, inlineValue, hasInlineValue, true)
+		if !ok {
+			return false, true, fmt.Errorf("profile flag requires a value\nUsage: %s -p PROFILE", program)
+		}
+		if profileName == "" {
 			return false, true, fmt.Errorf("profile name cannot be empty")
 		}
+		options.profileName = profileName
 	case "-d", "--duration":
-		if *index+1 >= len(args) {
+		durationValue, ok := optionValue(args, index, inlineValue, hasInlineValue, false)
+		if !ok || durationValue == "" {
 			return false, true, fmt.Errorf("duration flag requires a value\nUsage: %s -d 1h [-p PROFILE]", program)
 		}
-		(*index)++
-		durationValue := args[*index]
 		sessionDuration, parseErr := duration.Parse(durationValue)
 		if parseErr != nil {
 			return false, true, fmt.Errorf("invalid duration '%s': %v\nValid formats: '3600' (seconds), '60m' (minutes), '1h' (hours)", durationValue, parseErr)
@@ -223,11 +252,10 @@ func parseSharedOption(program string, args []string, index *int, options *cliOp
 		}
 		options.sessionDuration = sessionDuration
 	case "-s", "--session":
-		if *index+1 >= len(args) {
+		sessionName, ok := optionValue(args, index, inlineValue, hasInlineValue, false)
+		if !ok {
 			return false, true, fmt.Errorf("session name flag requires a value\nUsage: %s -s my-session [-p PROFILE]", program)
 		}
-		(*index)++
-		sessionName := args[*index]
 		if validationErr := sts.ValidateSessionName(sessionName); validationErr != nil {
 			return false, true, fmt.Errorf("invalid session name '%s': %v", sessionName, validationErr)
 		}
@@ -236,6 +264,31 @@ func parseSharedOption(program string, args []string, index *int, options *cliOp
 		return false, false, nil
 	}
 	return false, true, nil
+}
+
+func splitOptionArgument(argument string) (flagName, inlineValue string, hasInlineValue bool) {
+	if !strings.HasPrefix(argument, "-") || argument == "--" {
+		return argument, "", false
+	}
+	return strings.Cut(argument, "=")
+}
+
+func optionValue(args []string, index *int, inlineValue string, hasInlineValue, rejectFlagPrefix bool) (string, bool) {
+	if hasInlineValue {
+		return inlineValue, true
+	}
+	if *index+1 >= len(args) {
+		return "", false
+	}
+	if rejectFlagPrefix && strings.HasPrefix(args[*index+1], "-") {
+		return "", false
+	}
+	(*index)++
+	return args[*index], true
+}
+
+func unexpectedOptionValueError(flagName string) error {
+	return fmt.Errorf("flag '%s' does not accept a value\nUse -h or --help for usage information", flagName)
 }
 
 func validateCommandOptions(options cliOptions) error {
