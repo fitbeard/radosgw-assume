@@ -15,6 +15,7 @@ func GetProfileConfigFromEnv() (*ProfileConfig, error) {
 		RadosGWOIDCScope:      os.Getenv("RADOSGW_OIDC_SCOPE"),
 		RadosGWOIDCPKCEMethod: PKCEMethod(os.Getenv("RADOSGW_OIDC_PKCE_METHOD")),
 		RadosGWSSLVerify:      SSLVerification(os.Getenv("RADOSGW_SSL_VERIFY")),
+		CABundle:              os.Getenv("AWS_CA_BUNDLE"),
 		RoleArn:               os.Getenv("RADOSGW_ROLE_ARN"),
 		RoleSessionName:       os.Getenv("RADOSGW_ROLE_SESSION_NAME"),
 	}

@@ -11,5 +11,6 @@ type OIDCOptions struct {
 	Scope       string
 	PKCEMethod  config.PKCEMethod
 	SSLVerify   bool
+	CABundle    string
 	Verbose     bool
 }

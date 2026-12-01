@@ -157,11 +157,11 @@ func TestAuthenticateBrowserFlow(t *testing.T) {
 		}
 		return nil
 	}
-	dependencies.newHTTPClient = func(sslVerify bool) *http.Client {
+	dependencies.newHTTPClient = func(sslVerify bool, _ string) (*http.Client, error) {
 		if !sslVerify {
 			t.Error("sslVerify = false, want true")
 		}
-		return tokenServer.Client()
+		return tokenServer.Client(), nil
 	}
 	dependencies.discoverEndpoints = discoverOIDCEndpoints
 	options := testOIDCOptions()
@@ -344,8 +344,8 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "token exchange transport",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.newHTTPClient = func(bool) *http.Client {
-					return newBrowserTokenClient(0, "", errors.New("connection failed"))
+				dependencies.newHTTPClient = func(bool, string) (*http.Client, error) {
+					return newBrowserTokenClient(0, "", errors.New("connection failed")), nil
 				}
 			},
 			wantContain: "token exchange failed",
@@ -555,8 +555,8 @@ func newTestBrowserFlowDependencies(stderr io.Writer) browserFlowDependencies {
 			return newTestBrowserCallbackServer(CallbackPort), nil
 		},
 		openBrowser: func(string) error { return nil },
-		newHTTPClient: func(bool) *http.Client {
-			return newBrowserTokenClient(http.StatusOK, `{"access_token":"test-access-token"}`, nil)
+		newHTTPClient: func(bool, string) (*http.Client, error) {
+			return newBrowserTokenClient(http.StatusOK, `{"access_token":"test-access-token"}`, nil), nil
 		},
 		discoverEndpoints: func(context.Context, *http.Client, string) (oidcEndpoints, error) {
 			return oidcEndpoints{

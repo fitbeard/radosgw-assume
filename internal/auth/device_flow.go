@@ -15,7 +15,10 @@ func authenticateDeviceFlow(ctx context.Context, options OIDCOptions, dependenci
 	if err != nil {
 		return "", err
 	}
-	client := dependencies.newHTTPClient(options.SSLVerify)
+	client, err := dependencies.newHTTPClient(options.SSLVerify, options.CABundle)
+	if err != nil {
+		return "", err
+	}
 	endpoints, err := dependencies.discoverEndpoints(ctx, client, options.ProviderURL)
 	if err != nil {
 		return "", err

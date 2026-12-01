@@ -2,9 +2,14 @@ package httpclient
 
 import (
 	"crypto/tls"
+	"encoding/pem"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -162,4 +167,98 @@ func TestClientTimeout(t *testing.T) {
 	if !errors.As(err, &urlError) || !urlError.Timeout() {
 		t.Errorf("HTTP request error = %v, want a timeout", err)
 	}
+}
+
+func TestNewWithOptionsCABundle(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	caBundlePath := filepath.Join(t.TempDir(), "ca.pem")
+	pemBytes := pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: server.Certificate().Raw,
+	})
+	if err := os.WriteFile(caBundlePath, pemBytes, 0o600); err != nil {
+		t.Fatalf("write CA bundle: %v", err)
+	}
+
+	t.Run("trusts certificates from CA bundle", func(t *testing.T) {
+		client, err := NewWithOptions(Options{
+			VerifyTLS:      true,
+			CABundlePath:   caBundlePath,
+			RequestTimeout: 5 * time.Second,
+		})
+		if err != nil {
+			t.Fatalf("NewWithOptions() error = %v", err)
+		}
+		response, err := client.Get(server.URL)
+		if err != nil {
+			t.Fatalf("GET with CA bundle error = %v", err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			t.Errorf("status = %d, want %d", response.StatusCode, http.StatusOK)
+		}
+	})
+
+	t.Run("rejects untrusted certificate without CA bundle", func(t *testing.T) {
+		client, err := NewWithOptions(Options{
+			VerifyTLS:      true,
+			RequestTimeout: 5 * time.Second,
+		})
+		if err != nil {
+			t.Fatalf("NewWithOptions() error = %v", err)
+		}
+		response, err := client.Get(server.URL)
+		if response != nil {
+			_ = response.Body.Close()
+		}
+		if err == nil {
+			t.Fatal("GET without CA bundle unexpectedly succeeded")
+		}
+	})
+
+	t.Run("returns error for missing CA bundle", func(t *testing.T) {
+		_, err := NewWithOptions(Options{
+			VerifyTLS:      true,
+			CABundlePath:   filepath.Join(t.TempDir(), "missing.pem"),
+			RequestTimeout: time.Second,
+		})
+		if err == nil || !strings.Contains(err.Error(), "read CA bundle") {
+			t.Errorf("NewWithOptions() error = %v, want read CA bundle error", err)
+		}
+	})
+
+	t.Run("returns error for invalid PEM CA bundle", func(t *testing.T) {
+		invalidPath := filepath.Join(t.TempDir(), "invalid.pem")
+		if err := os.WriteFile(invalidPath, []byte("not a certificate"), 0o600); err != nil {
+			t.Fatalf("write invalid CA bundle: %v", err)
+		}
+		_, err := NewWithOptions(Options{
+			VerifyTLS:      true,
+			CABundlePath:   invalidPath,
+			RequestTimeout: time.Second,
+		})
+		if err == nil || !strings.Contains(err.Error(), "no valid PEM certificates found") {
+			t.Errorf("NewWithOptions() error = %v, want invalid PEM error", err)
+		}
+	})
+
+	t.Run("ignores CA bundle when TLS verification is disabled", func(t *testing.T) {
+		client, err := NewWithOptions(Options{
+			VerifyTLS:      false,
+			CABundlePath:   filepath.Join(t.TempDir(), "missing.pem"),
+			RequestTimeout: 5 * time.Second,
+		})
+		if err != nil {
+			t.Fatalf("NewWithOptions(VerifyTLS=false) error = %v", err)
+		}
+		response, err := client.Get(server.URL)
+		if err != nil {
+			t.Fatalf("GET with VerifyTLS=false error = %v", err)
+		}
+		_ = response.Body.Close()
+	})
 }

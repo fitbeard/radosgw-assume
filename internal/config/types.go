@@ -9,6 +9,7 @@ type ProfileConfig struct {
 	RadosGWOIDCScope      string          `ini:"radosgw_oidc_scope"`
 	RadosGWOIDCPKCEMethod PKCEMethod      `ini:"radosgw_oidc_pkce_method"`
 	RadosGWSSLVerify      SSLVerification `ini:"radosgw_ssl_verify"`
+	CABundle              string          `ini:"ca_bundle"`
 	RoleArn               string          `ini:"role_arn"`
 	RoleSessionName       string          `ini:"role_session_name"`
 	SourceProfile         string          `ini:"source_profile"`
@@ -23,4 +24,5 @@ type AssumeRoleResult struct {
 	ProfileName     string
 	EndpointURL     string
 	AssumedRoleArn  string
+	CABundle        string `json:"CABundle,omitempty"`
 }

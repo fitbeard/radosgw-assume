@@ -36,6 +36,7 @@ type cliRunner struct {
 	inspectCache          func() (credentialcache.Summary, error)
 	clearCache            func() (credentialcache.ClearResult, error)
 	openTerminal          func() (io.WriteCloser, error)
+	getenv                func(string) string
 	environ               func() []string
 	execCommand           func([]string, []string) error
 }
@@ -57,6 +58,7 @@ func newCLIRunner(stdout, stderr io.Writer) *cliRunner {
 		inspectCache:           credentialcache.Inspect,
 		clearCache:             credentialcache.Clear,
 		openTerminal:           openControllingTerminal,
+		getenv:                 os.Getenv,
 		environ:                os.Environ,
 		execCommand:            replaceProcess,
 	}
@@ -154,6 +156,9 @@ func credentialEnvironment(environment []string, result *config.AssumeRoleResult
 	}
 	if result.ProfileName != "env" {
 		overrides = append(overrides, "AWS_PROFILE="+result.ProfileName)
+	}
+	if result.CABundle != "" {
+		overrides = append(overrides, "AWS_CA_BUNDLE="+result.CABundle)
 	}
 
 	// The OIDC token is only needed to obtain temporary credentials and must not

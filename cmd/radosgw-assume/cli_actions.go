@@ -104,6 +104,9 @@ func (r *cliRunner) loadCLIProfile(options cliOptions) (*cliProfile, int) {
 	if options.sessionName != "" {
 		profileConfig.RoleSessionName = options.sessionName
 	}
+	if caBundle := r.getenv("AWS_CA_BUNDLE"); caBundle != "" {
+		profileConfig.CABundle = caBundle
+	}
 
 	return &cliProfile{name: profileName, profileConfig: profileConfig, awsConfig: awsConfig}, 0
 }

@@ -94,7 +94,7 @@ func formatSTSNetworkError(err error, endpointURL string) error {
 	}
 
 	if isCertificateVerificationError(err) {
-		return newUserFacingError(err, "TLS certificate error: cannot verify certificate for '%s' - use radosgw_ssl_verify=false if using self-signed certificates", endpointURL)
+		return newUserFacingError(err, "TLS certificate error: cannot verify certificate for '%s' - configure ca_bundle or AWS_CA_BUNDLE for custom CAs, or use radosgw_ssl_verify=false for testing", endpointURL)
 	}
 
 	return nil
