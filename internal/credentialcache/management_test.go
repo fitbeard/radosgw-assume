@@ -113,7 +113,7 @@ func TestStoreAutomaticallyPrunesStaleEntries(t *testing.T) {
 		}
 	}
 
-	result, hit, err := store.GetOrRetrieve(activeKey, func() (*config.AssumeRoleResult, error) {
+	result, hit, err := store.GetOrRetrieve(t.Context(), activeKey, func() (*config.AssumeRoleResult, error) {
 		t.Fatal("active cache entry unexpectedly triggered retrieval")
 		return nil, nil
 	})
@@ -173,7 +173,7 @@ func TestDefaultInspectAndClear(t *testing.T) {
 	}
 	now := time.Now()
 	key := numberedKey(1)
-	if _, _, err := store.GetOrRetrieve(key, func() (*config.AssumeRoleResult, error) {
+	if _, _, err := store.GetOrRetrieve(t.Context(), key, func() (*config.AssumeRoleResult, error) {
 		return testResult(now.Add(time.Hour)), nil
 	}); err != nil {
 		t.Fatalf("populate default cache: %v", err)
@@ -203,7 +203,7 @@ func TestStoreRemovesUnusableEntryWhenRetrievalFails(t *testing.T) {
 	writeRecord(t, directory, key, cacheRecord{Version: cacheVersion, Credentials: *testResult(now.Add(time.Minute))})
 	wantErr := errors.New("authentication failed")
 
-	if _, _, err := store.GetOrRetrieve(key, func() (*config.AssumeRoleResult, error) { return nil, wantErr }); !errors.Is(err, wantErr) {
+	if _, _, err := store.GetOrRetrieve(t.Context(), key, func() (*config.AssumeRoleResult, error) { return nil, wantErr }); !errors.Is(err, wantErr) {
 		t.Errorf("GetOrRetrieve() error = %v, want %v", err, wantErr)
 	}
 	if _, err := os.Stat(filepath.Join(directory, key+".json")); !errors.Is(err, os.ErrNotExist) {

@@ -21,7 +21,7 @@ func TestStoreGetOrRetrieve(t *testing.T) {
 		return want, nil
 	}
 
-	result, hit, err := store.GetOrRetrieve(key, retrieve)
+	result, hit, err := store.GetOrRetrieve(t.Context(), key, retrieve)
 	if err != nil {
 		t.Fatalf("first GetOrRetrieve() error = %v", err)
 	}
@@ -29,7 +29,7 @@ func TestStoreGetOrRetrieve(t *testing.T) {
 		t.Errorf("first GetOrRetrieve() = (%p, %v), want fresh result", result, hit)
 	}
 
-	result, hit, err = store.GetOrRetrieve(key, retrieve)
+	result, hit, err = store.GetOrRetrieve(t.Context(), key, retrieve)
 	if err != nil {
 		t.Fatalf("second GetOrRetrieve() error = %v", err)
 	}
@@ -49,14 +49,14 @@ func TestStoreGetOrRetrieve(t *testing.T) {
 func TestStoreErrors(t *testing.T) {
 	now := time.Date(2030, time.January, 1, 0, 0, 0, 0, time.UTC)
 	store := newStore(t.TempDir(), func() time.Time { return now }, refreshWindow(time.Hour))
-	if _, _, err := store.GetOrRetrieve("invalid", func() (*config.AssumeRoleResult, error) { return nil, nil }); err == nil {
+	if _, _, err := store.GetOrRetrieve(t.Context(), "invalid", func() (*config.AssumeRoleResult, error) { return nil, nil }); err == nil {
 		t.Error("invalid key expected an error")
 	}
-	if _, _, err := store.GetOrRetrieve(testKey(t), nil); err == nil {
+	if _, _, err := store.GetOrRetrieve(t.Context(), testKey(t), nil); err == nil {
 		t.Error("nil callback expected an error")
 	}
 	wantErr := errors.New("authentication failed")
-	if _, _, err := store.GetOrRetrieve(testKey(t), func() (*config.AssumeRoleResult, error) { return nil, wantErr }); !errors.Is(err, wantErr) {
+	if _, _, err := store.GetOrRetrieve(t.Context(), testKey(t), func() (*config.AssumeRoleResult, error) { return nil, wantErr }); !errors.Is(err, wantErr) {
 		t.Errorf("retrieval error = %v, want %v", err, wantErr)
 	}
 }

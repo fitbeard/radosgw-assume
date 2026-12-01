@@ -43,7 +43,7 @@ func BenchmarkStoreCacheHit(b *testing.B) {
 		b.Fatalf("Key() error = %v", err)
 	}
 	want := testResult(now.Add(time.Hour))
-	if _, hit, err := store.GetOrRetrieve(key, func() (*config.AssumeRoleResult, error) { return want, nil }); err != nil || hit {
+	if _, hit, err := store.GetOrRetrieve(b.Context(), key, func() (*config.AssumeRoleResult, error) { return want, nil }); err != nil || hit {
 		b.Fatalf("populate cache = (hit %v, error %v), want fresh result", hit, err)
 	}
 
@@ -53,7 +53,7 @@ func BenchmarkStoreCacheHit(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		result, hit, err := store.GetOrRetrieve(key, retrieve)
+		result, hit, err := store.GetOrRetrieve(b.Context(), key, retrieve)
 		if err != nil {
 			b.Fatal(err)
 		}

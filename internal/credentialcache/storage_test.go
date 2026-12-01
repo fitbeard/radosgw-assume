@@ -32,7 +32,7 @@ func TestStoreRefreshesUnusableEntries(t *testing.T) {
 			writeRecord(t, directory, key, cacheRecord{Version: cacheVersion, Credentials: *test.cached})
 			fresh := testResult(now.Add(time.Hour))
 
-			result, hit, err := store.GetOrRetrieve(key, func() (*config.AssumeRoleResult, error) { return fresh, nil })
+			result, hit, err := store.GetOrRetrieve(t.Context(), key, func() (*config.AssumeRoleResult, error) { return fresh, nil })
 			if err != nil {
 				t.Fatalf("GetOrRetrieve() error = %v", err)
 			}
@@ -62,7 +62,7 @@ func TestStoreIgnoresMalformedAndUnknownCacheRecords(t *testing.T) {
 				t.Fatalf("write cache: %v", err)
 			}
 			fresh := testResult(now.Add(time.Hour))
-			result, hit, err := store.GetOrRetrieve(key, func() (*config.AssumeRoleResult, error) { return fresh, nil })
+			result, hit, err := store.GetOrRetrieve(t.Context(), key, func() (*config.AssumeRoleResult, error) { return fresh, nil })
 			if err != nil {
 				t.Fatalf("GetOrRetrieve() error = %v", err)
 			}
@@ -81,7 +81,7 @@ func TestStoreDoesNotCacheShortLivedResult(t *testing.T) {
 	shortLived := testResult(now.Add(refreshWindow(15 * time.Minute)))
 
 	for range 2 {
-		_, hit, err := store.GetOrRetrieve(key, func() (*config.AssumeRoleResult, error) { return shortLived, nil })
+		_, hit, err := store.GetOrRetrieve(t.Context(), key, func() (*config.AssumeRoleResult, error) { return shortLived, nil })
 		if err != nil {
 			t.Fatalf("GetOrRetrieve() error = %v", err)
 		}

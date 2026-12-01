@@ -1,6 +1,7 @@
 package credentialcache
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -63,7 +64,10 @@ func refreshWindow(sessionDuration time.Duration) time.Duration {
 
 // GetOrRetrieve returns a reusable cached result or obtains and atomically
 // stores a fresh one while holding a per-key process lock.
-func (store *Store) GetOrRetrieve(key string, retrieve func() (*config.AssumeRoleResult, error)) (*config.AssumeRoleResult, bool, error) {
+func (store *Store) GetOrRetrieve(ctx context.Context, key string, retrieve func() (*config.AssumeRoleResult, error)) (*config.AssumeRoleResult, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
 	if err := validateKey(key); err != nil {
 		return nil, false, err
 	}
@@ -77,13 +81,13 @@ func (store *Store) GetOrRetrieve(key string, retrieve func() (*config.AssumeRol
 		return nil, false, err
 	}
 
-	cacheLock, err := store.lockCache(unix.LOCK_SH)
+	cacheLock, err := store.lockCacheContext(ctx, unix.LOCK_SH)
 	if err != nil {
 		return nil, false, err
 	}
 	defer unlockFile(cacheLock)
 
-	lockFile, err := store.lock(key)
+	lockFile, err := store.lock(ctx, key)
 	if err != nil {
 		return nil, false, err
 	}
