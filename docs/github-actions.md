@@ -33,7 +33,7 @@ bash scripts/get_thumbprints.sh \
 
 ### Create a list of allowed clients (audience)
 
-You can hind an example here:
+You can find an example here:
 
 ```bash
 cat scripts/client_ids_github.txt
@@ -49,12 +49,13 @@ radosgw-admin caps add --uid="YOUR-ADMIN-USER" --caps="roles=*"
 ```
 
 ```bash
-python scripts/manage_oidc_provider.py \
+python3 scripts/manage_oidc_provider.py \
        https://storage.example.com \
        https://token.actions.githubusercontent.com \
        YOUR-ADMIN-USER_KEY_ID YOUR-ADMIN-USER_ACCESS_KEY \
        client_ids_github.txt \
-       thumbprints_github.txt
+       thumbprints_github.txt \
+       true
 ```
 
 ### Create IAM Role
@@ -159,7 +160,7 @@ jobs:
       - name: Upload to S3
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RADOSGW_ASSUME_RELEASE: "v1.0.0"
+          RADOSGW_ASSUME_RELEASE: "v2.0.5"
           AWS_ENDPOINT_URL: https://storage.example.com
           RADOSGW_ROLE_ARN: "arn:aws:iam:::role/examples/GitHubExample"
           RADOSGW_OIDC_AUTH_TYPE: token
@@ -172,6 +173,6 @@ jobs:
       
           tar -zxf radosgw-assume-${RADOSGW_ASSUME_RELEASE}-linux-amd64.tar.gz
       
-          eval $(./radosgw-assume -e)
+          eval "$(./radosgw-assume -e)"
           aws s3 sync ./artifacts s3://deployment-bucket/
 ```

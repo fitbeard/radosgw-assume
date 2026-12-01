@@ -201,6 +201,8 @@ source <(radosgw-assume -p myprofile)
 
 The `source <(...)` form uses Zsh process substitution. Bash and Ksh installations may support the same syntax; use the portable `eval` form when they do not.
 
+Export mode intentionally sets `AWS_PROFILE` rather than `AWS_ENDPOINT_URL` so it does not override endpoints for other AWS profiles in the same shell. Because AWS CLI does not inherit `endpoint_url` from `source_profile`, define `endpoint_url` directly on profiles used with `eval`/`source`, or use `exec`/`shell` (which scope `AWS_ENDPOINT_URL` to the child process).
+
 ### Run a Command Without `eval`
 
 Use `exec` when credentials are needed for one command only:

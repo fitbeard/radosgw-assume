@@ -41,7 +41,7 @@ bash scripts/get_thumbprints.sh \
 
 ### Create a list of allowed clients (audience)
 
-You can hind an example here:
+You can find an example here:
 
 ```bash
 cat scripts/client_ids_keycloak.txt
@@ -57,12 +57,13 @@ radosgw-admin caps add --uid="YOUR-ADMIN-USER" --caps="roles=*"
 ```
 
 ```bash
-python scripts/manage_oidc_provider.py \
+python3 scripts/manage_oidc_provider.py \
        https://storage.example.com \
        https://keycloak.example.com/realms/myrealm \
        YOUR-ADMIN-USER_KEY_ID YOUR-ADMIN-USER_ACCESS_KEY \
        client_ids_keycloak.txt \
-       thumbprints_keycloak.txt
+       thumbprints_keycloak.txt \
+       true
 ```
 
 ### Create IAM Role
