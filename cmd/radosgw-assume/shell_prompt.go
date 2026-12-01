@@ -147,3 +147,23 @@ command rmdir -- "$RADOSGW_ASSUME_INIT_DIR" 2>/dev/null
 unset RADOSGW_ASSUME_INIT_FILE RADOSGW_ASSUME_INIT_DIR
 unset RADOSGW_ASSUME_ORIGINAL_ENV RADOSGW_ASSUME_ORIGINAL_ENV_SET
 `
+
+const fishPromptInit = `if not functions -q __radosgw_assume_original_fish_prompt
+  if functions -q fish_prompt
+    functions -c fish_prompt __radosgw_assume_original_fish_prompt
+  end
+end
+function __radosgw_assume_restore_status
+  return $argv[1]
+end
+function fish_prompt
+  set -l last_status $status
+  set_color 5fafff
+  printf '[%s] ' "$RADOSGW_ASSUME_PROMPT_LABEL"
+  set_color normal
+  if functions -q __radosgw_assume_original_fish_prompt
+    __radosgw_assume_restore_status $last_status
+    __radosgw_assume_original_fish_prompt
+  end
+end
+`

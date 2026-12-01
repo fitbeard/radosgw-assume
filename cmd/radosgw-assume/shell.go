@@ -31,9 +31,7 @@ func prepareInteractiveShell(environment []string, modifyPrompt bool) (shellLaun
 
 	switch detectShell(shell) {
 	case shellFish:
-		launch.environment = environmentWithOverrides(environment, []string{
-			"SHELL_PROMPT_PREFIX=\x1b[38;5;75m[" + environmentValue(environment, "RADOSGW_ASSUME_PROMPT_LABEL") + "]\x1b[0m ",
-		})
+		launch.command = []string{shell, "-i", "-C", fishPromptInit}
 		launch.promptModified = true
 		return launch, nil
 	case shellUnknown:
