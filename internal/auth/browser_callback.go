@@ -9,9 +9,10 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"syscall"
 )
 
-const callbackListenHost = "127.0.0.1"
+const callbackListenHost = "localhost"
 
 type browserCallbackResult struct {
 	code             string
@@ -28,7 +29,7 @@ type browserCallbackServer struct {
 }
 
 func startBrowserCallbackServer(host string, ports []int, expectedState string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
-	listener, port, err := listenOnCallbackPorts(host, ports...)
+	listeners, port, err := listenOnCallbackPorts(host, ports...)
 	if err != nil {
 		return nil, err
 	}
@@ -37,12 +38,14 @@ func startBrowserCallbackServer(host string, ports []int, expectedState string, 
 		Handler:           newBrowserCallbackHandler(expectedState, results),
 		ReadHeaderTimeout: CallbackReadHeaderTimeout,
 	}
-	serverErrors := make(chan error, 1)
-	go func() {
-		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			serverErrors <- err
-		}
-	}()
+	serverErrors := make(chan error, len(listeners))
+	for _, listener := range listeners {
+		go func(listener net.Listener) {
+			if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				serverErrors <- err
+			}
+		}(listener)
+	}
 
 	return &browserCallbackServer{
 		port:     port,
@@ -52,24 +55,68 @@ func startBrowserCallbackServer(host string, ports []int, expectedState string, 
 	}, nil
 }
 
-func listenOnCallbackPorts(host string, ports ...int) (net.Listener, int, error) {
+func listenOnCallbackPorts(host string, ports ...int) ([]net.Listener, int, error) {
 	if len(ports) == 0 {
 		return nil, 0, fmt.Errorf("no callback ports configured")
 	}
 
 	var listenErrors []error
 	for _, port := range ports {
-		listener, err := net.Listen("tcp4", net.JoinHostPort(host, strconv.Itoa(port)))
+		listeners, boundPort, err := listenOnCallbackPort(host, port)
 		if err != nil {
 			listenErrors = append(listenErrors, fmt.Errorf("port %d: %w", port, err))
 			continue
 		}
 
-		boundPort := listener.Addr().(*net.TCPAddr).Port
-		return listener, boundPort, nil
+		return listeners, boundPort, nil
 	}
 
 	return nil, 0, errors.Join(listenErrors...)
+}
+
+func listenOnCallbackPort(host string, port int) ([]net.Listener, int, error) {
+	if host == callbackListenHost {
+		return listenLoopbackPort(port)
+	}
+
+	listener, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(port)))
+	if err != nil {
+		return nil, 0, err
+	}
+	boundPort := listener.Addr().(*net.TCPAddr).Port
+	return []net.Listener{listener}, boundPort, nil
+}
+
+func listenLoopbackPort(port int) ([]net.Listener, int, error) {
+	ipv4Listener, ipv4Err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if ipv4Err == nil {
+		boundPort := ipv4Listener.Addr().(*net.TCPAddr).Port
+		ipv6Listener, ipv6Err := net.Listen("tcp6", net.JoinHostPort("::1", strconv.Itoa(boundPort)))
+		if ipv6Err == nil {
+			return []net.Listener{ipv4Listener, ipv6Listener}, boundPort, nil
+		}
+		if isAddressFamilyUnavailable(ipv6Err) {
+			return []net.Listener{ipv4Listener}, boundPort, nil
+		}
+		_ = ipv4Listener.Close()
+		return nil, 0, fmt.Errorf("ipv6 loopback: %w", ipv6Err)
+	}
+	if !isAddressFamilyUnavailable(ipv4Err) {
+		return nil, 0, ipv4Err
+	}
+
+	ipv6Listener, ipv6Err := net.Listen("tcp6", net.JoinHostPort("::1", strconv.Itoa(port)))
+	if ipv6Err != nil {
+		return nil, 0, errors.Join(ipv4Err, ipv6Err)
+	}
+	boundPort := ipv6Listener.Addr().(*net.TCPAddr).Port
+	return []net.Listener{ipv6Listener}, boundPort, nil
+}
+
+func isAddressFamilyUnavailable(err error) bool {
+	return errors.Is(err, syscall.EAFNOSUPPORT) ||
+		errors.Is(err, syscall.EPROTONOSUPPORT) ||
+		errors.Is(err, syscall.EADDRNOTAVAIL)
 }
 
 func newBrowserCallbackHandler(expectedState string, results chan<- browserCallbackResult) http.Handler {
