@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/subtle"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,7 +26,7 @@ type browserFlowDependencies struct {
 
 	generateRandomString func(int) (string, error)
 	generatePKCE         func(string) (string, string, string, error)
-	startCallbackServer  func(chan<- browserCallbackResult) (*browserCallbackServer, error)
+	startCallbackServer  func(string, chan<- browserCallbackResult) (*browserCallbackServer, error)
 	openBrowser          func(string) error
 	newHTTPClient        func(bool) *http.Client
 	discoverEndpoints    func(context.Context, *http.Client, string) (oidcEndpoints, error)
@@ -59,10 +60,11 @@ func newBrowserFlowDependencies() browserFlowDependencies {
 		stderr:               os.Stderr,
 		generateRandomString: GenerateRandomString,
 		generatePKCE:         GeneratePKCE,
-		startCallbackServer: func(results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+		startCallbackServer: func(expectedState string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 			return startBrowserCallbackServer(
 				callbackListenHost,
 				[]int{CallbackPort, CallbackFallbackPort},
+				expectedState,
 				results,
 			)
 		},
@@ -97,7 +99,7 @@ func authenticateBrowserFlow(ctx context.Context, options OIDCOptions, dependenc
 	}
 
 	callbackResults := make(chan browserCallbackResult, 1)
-	callbackServer, err := dependencies.startCallbackServer(callbackResults)
+	callbackServer, err := dependencies.startCallbackServer(setup.state, callbackResults)
 	if err != nil {
 		return "", fmt.Errorf("both callback ports (%d and %d) are in use, please free one of them: %w", CallbackPort, CallbackFallbackPort, err)
 	}
@@ -218,7 +220,7 @@ func browserAuthorizationCode(result browserCallbackResult, expectedState, provi
 	if result.code == "" {
 		return "", fmt.Errorf("no authorization code received")
 	}
-	if result.state != expectedState {
+	if expectedState == "" || subtle.ConstantTimeCompare([]byte(result.state), []byte(expectedState)) != 1 {
 		return "", fmt.Errorf("security error: state parameter mismatch")
 	}
 

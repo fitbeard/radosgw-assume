@@ -78,7 +78,7 @@ func TestListenOnCallbackPorts(t *testing.T) {
 func TestBrowserCallbackHandler(t *testing.T) {
 	t.Run("delivers authorization code", func(t *testing.T) {
 		results := make(chan browserCallbackResult, 1)
-		handler := newBrowserCallbackHandler(results)
+		handler := newBrowserCallbackHandler("test-state", results)
 		response := httptest.NewRecorder()
 		request := httptest.NewRequest(http.MethodGet, "/callback?code=test-code&state=test-state", nil)
 
@@ -95,9 +95,9 @@ func TestBrowserCallbackHandler(t *testing.T) {
 
 	t.Run("delivers provider error and escapes response", func(t *testing.T) {
 		results := make(chan browserCallbackResult, 1)
-		handler := newBrowserCallbackHandler(results)
+		handler := newBrowserCallbackHandler("test-state", results)
 		response := httptest.NewRecorder()
-		request := httptest.NewRequest(http.MethodGet, "/callback?error=access_denied&error_description=%3Cscript%3Ealert(1)%3C/script%3E", nil)
+		request := httptest.NewRequest(http.MethodGet, "/callback?state=test-state&error=access_denied&error_description=%3Cscript%3Ealert(1)%3C/script%3E", nil)
 
 		handler.ServeHTTP(response, request)
 
@@ -108,30 +108,82 @@ func TestBrowserCallbackHandler(t *testing.T) {
 			t.Error("error description was not HTML-escaped")
 		}
 		result := <-results
-		if result.errorCode != "access_denied" || result.errorDescription != "<script>alert(1)</script>" {
-			t.Errorf("result = %+v, want provider error", result)
+		if result.errorCode != "access_denied" || result.errorDescription != "<script>alert(1)</script>" || result.state != "test-state" {
+			t.Errorf("result = %+v, want provider error with state", result)
 		}
 	})
 
-	t.Run("rejects incomplete callback without completing flow", func(t *testing.T) {
+	t.Run("rejects mismatched state without completing flow", func(t *testing.T) {
 		results := make(chan browserCallbackResult, 1)
-		handler := newBrowserCallbackHandler(results)
+		handler := newBrowserCallbackHandler("test-state", results)
 		response := httptest.NewRecorder()
-		request := httptest.NewRequest(http.MethodGet, "/callback?code=test-code", nil)
+		request := httptest.NewRequest(http.MethodGet, "/callback?code=forged-code&state=wrong-state", nil)
 
 		handler.ServeHTTP(response, request)
 
 		if response.Code != http.StatusBadRequest {
 			t.Errorf("status = %d, want %d", response.Code, http.StatusBadRequest)
 		}
+		if strings.Contains(response.Body.String(), "Authentication Successful") {
+			t.Error("mismatched state must not render success page")
+		}
 		if len(results) != 0 {
-			t.Error("incomplete callback completed the flow")
+			t.Error("mismatched state callback completed the flow")
+		}
+
+		// Legitimate callback after a stray request must still succeed.
+		validResponse := httptest.NewRecorder()
+		handler.ServeHTTP(validResponse, httptest.NewRequest(http.MethodGet, "/callback?code=real-code&state=test-state", nil))
+		if validResponse.Code != http.StatusOK {
+			t.Errorf("valid callback status = %d, want %d", validResponse.Code, http.StatusOK)
+		}
+		result := <-results
+		if result.code != "real-code" || result.state != "test-state" {
+			t.Errorf("result = %+v, want real-code and test-state", result)
+		}
+	})
+
+	t.Run("rejects provider error with missing or mismatched state", func(t *testing.T) {
+		for _, target := range []string{
+			"/callback?error=access_denied",
+			"/callback?error=access_denied&state=wrong-state",
+		} {
+			results := make(chan browserCallbackResult, 1)
+			handler := newBrowserCallbackHandler("test-state", results)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+
+			if response.Code != http.StatusBadRequest {
+				t.Errorf("%s: status = %d, want %d", target, response.Code, http.StatusBadRequest)
+			}
+			if len(results) != 0 {
+				t.Errorf("%s: forged error callback completed the flow", target)
+			}
+		}
+	})
+
+	t.Run("rejects incomplete callback without completing flow", func(t *testing.T) {
+		for _, target := range []string{
+			"/callback?code=test-code",
+			"/callback?state=test-state",
+		} {
+			results := make(chan browserCallbackResult, 1)
+			handler := newBrowserCallbackHandler("test-state", results)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+
+			if response.Code != http.StatusBadRequest {
+				t.Errorf("%s: status = %d, want %d", target, response.Code, http.StatusBadRequest)
+			}
+			if len(results) != 0 {
+				t.Errorf("%s: incomplete callback completed the flow", target)
+			}
 		}
 	})
 
 	t.Run("duplicate callback does not block", func(t *testing.T) {
 		results := make(chan browserCallbackResult, 1)
-		handler := newBrowserCallbackHandler(results)
+		handler := newBrowserCallbackHandler("test-state", results)
 		handler.ServeHTTP(
 			httptest.NewRecorder(),
 			httptest.NewRequest(http.MethodGet, "/callback?code=first&state=test-state", nil),

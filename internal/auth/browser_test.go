@@ -90,8 +90,8 @@ func TestAuthenticateBrowserFlow(t *testing.T) {
 
 	var stderr bytes.Buffer
 	dependencies := newTestBrowserFlowDependencies(&stderr)
-	dependencies.startCallbackServer = func(results chan<- browserCallbackResult) (*browserCallbackServer, error) {
-		return startBrowserCallbackServer(callbackListenHost, []int{0}, results)
+	dependencies.startCallbackServer = func(expectedState string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+		return startBrowserCallbackServer(callbackListenHost, []int{0}, expectedState, results)
 	}
 	dependencies.openBrowser = func(authURL string) error {
 		parsedAuthURL, err := url.Parse(authURL)
@@ -116,6 +116,26 @@ func TestAuthenticateBrowserFlow(t *testing.T) {
 			if got := query.Get(key); got != want {
 				return fmt.Errorf("authorization query %s = %q, want %q", key, got, want)
 			}
+		}
+
+		// A stray request with the wrong state must be rejected without aborting
+		// the real callback.
+		forgedURL, err := url.Parse(query.Get("redirect_uri"))
+		if err != nil {
+			return fmt.Errorf("parse redirect URI: %w", err)
+		}
+		forgedQuery := forgedURL.Query()
+		forgedQuery.Set("code", "forged-code")
+		forgedQuery.Set("state", "wrong-state")
+		forgedURL.RawQuery = forgedQuery.Encode()
+
+		forgedResponse, err := http.Get(forgedURL.String()) //nolint:gosec // Test exercises the loopback callback server.
+		if err != nil {
+			return fmt.Errorf("invoke forged callback: %w", err)
+		}
+		_ = forgedResponse.Body.Close()
+		if forgedResponse.StatusCode != http.StatusBadRequest {
+			return fmt.Errorf("forged callback status = %d, want %d", forgedResponse.StatusCode, http.StatusBadRequest)
 		}
 
 		callbackURL, err := url.Parse(query.Get("redirect_uri"))
@@ -172,7 +192,7 @@ func TestAuthenticateBrowserFlow(t *testing.T) {
 func TestAuthenticateBrowserFlowBrowserFallback(t *testing.T) {
 	var stderr bytes.Buffer
 	dependencies := newTestBrowserFlowDependencies(&stderr)
-	dependencies.startCallbackServer = func(results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+	dependencies.startCallbackServer = func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 		results <- browserCallbackResult{code: testBrowserCode, state: testBrowserState}
 		return newTestBrowserCallbackServer(CallbackFallbackPort), nil
 	}
@@ -246,7 +266,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "callback server startup",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					return nil, errors.New("listen failed")
 				}
 			},
@@ -255,7 +275,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "callback server runtime",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					server := newTestBrowserCallbackServer(CallbackPort)
 					serverErrors := make(chan error, 1)
 					serverErrors <- errors.New("serve failed")
@@ -268,7 +288,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "timeout",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					return newTestBrowserCallbackServer(CallbackPort), nil
 				}
 				dependencies.newTimer = func(time.Duration) browserFlowTimer {
@@ -282,7 +302,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "callback server shutdown",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					results <- browserCallbackResult{code: testBrowserCode, state: testBrowserState}
 					server := newTestBrowserCallbackServer(CallbackPort)
 					server.shutdown = func(context.Context) error { return errors.New("shutdown failed") }
@@ -294,7 +314,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "provider callback error",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					results <- browserCallbackResult{errorCode: "access_denied", errorDescription: "cancelled"}
 					return newTestBrowserCallbackServer(CallbackPort), nil
 				}
@@ -304,7 +324,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "missing authorization code",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					results <- browserCallbackResult{state: testBrowserState}
 					return newTestBrowserCallbackServer(CallbackPort), nil
 				}
@@ -314,7 +334,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "state mismatch",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					results <- browserCallbackResult{code: testBrowserCode, state: "unexpected-state"}
 					return newTestBrowserCallbackServer(CallbackPort), nil
 				}
@@ -361,7 +381,7 @@ func TestAuthenticateBrowserFlowStopsWaitResources(t *testing.T) {
 		{
 			name: "server error",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					server := newTestBrowserCallbackServer(CallbackPort)
 					serverErrors := make(chan error, 1)
 					serverErrors <- errors.New("serve failed")
@@ -399,7 +419,7 @@ func TestAuthenticateBrowserFlowCancelsCallbackWait(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	progress := &testBrowserFlowProgress{}
 	dependencies := newTestBrowserFlowDependencies(io.Discard)
-	dependencies.startCallbackServer = func(chan<- browserCallbackResult) (*browserCallbackServer, error) {
+	dependencies.startCallbackServer = func(string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
 		return newTestBrowserCallbackServer(CallbackPort), nil
 	}
 	dependencies.openBrowser = func(string) error {
@@ -530,7 +550,7 @@ func newTestBrowserFlowDependencies(stderr io.Writer) browserFlowDependencies {
 		generatePKCE: func(string) (string, string, string, error) {
 			return testBrowserCodeVerifier, testBrowserCodeChallenge, PKCEMethodS256, nil
 		},
-		startCallbackServer: func(results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+		startCallbackServer: func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 			results <- browserCallbackResult{code: testBrowserCode, state: testBrowserState}
 			return newTestBrowserCallbackServer(CallbackPort), nil
 		},

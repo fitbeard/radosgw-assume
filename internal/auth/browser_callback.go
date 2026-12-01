@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"html"
@@ -26,14 +27,14 @@ type browserCallbackServer struct {
 	close    func() error
 }
 
-func startBrowserCallbackServer(host string, ports []int, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+func startBrowserCallbackServer(host string, ports []int, expectedState string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 	listener, port, err := listenOnCallbackPorts(host, ports...)
 	if err != nil {
 		return nil, err
 	}
 
 	server := &http.Server{
-		Handler:           newBrowserCallbackHandler(results),
+		Handler:           newBrowserCallbackHandler(expectedState, results),
 		ReadHeaderTimeout: CallbackReadHeaderTimeout,
 	}
 	serverErrors := make(chan error, 1)
@@ -71,10 +72,15 @@ func listenOnCallbackPorts(host string, ports ...int) (net.Listener, int, error)
 	return nil, 0, errors.Join(listenErrors...)
 }
 
-func newBrowserCallbackHandler(results chan<- browserCallbackResult) http.Handler {
+func newBrowserCallbackHandler(expectedState string, results chan<- browserCallbackResult) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/callback", func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
+		state := query.Get("state")
+		if expectedState == "" || subtle.ConstantTimeCompare([]byte(state), []byte(expectedState)) != 1 {
+			http.Error(w, "invalid or missing state", http.StatusBadRequest)
+			return
+		}
 
 		if errorCode := query.Get("error"); errorCode != "" {
 			errorDescription := query.Get("error_description")
@@ -111,6 +117,7 @@ func newBrowserCallbackHandler(results chan<- browserCallbackResult) http.Handle
 			</html>
 			`, html.EscapeString(errorCode), html.EscapeString(errorDescription))
 			deliverBrowserCallbackResult(results, browserCallbackResult{
+				state:            state,
 				errorCode:        errorCode,
 				errorDescription: errorDescription,
 			})
@@ -118,9 +125,8 @@ func newBrowserCallbackHandler(results chan<- browserCallbackResult) http.Handle
 		}
 
 		code := query.Get("code")
-		state := query.Get("state")
-		if code == "" || state == "" {
-			http.Error(w, "missing code or state", http.StatusBadRequest)
+		if code == "" {
+			http.Error(w, "missing authorization code", http.StatusBadRequest)
 			return
 		}
 
