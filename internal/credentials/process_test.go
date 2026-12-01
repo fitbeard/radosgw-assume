@@ -24,7 +24,7 @@ type testProcessCredentialCache struct {
 	retrieve bool
 }
 
-func (cache *testProcessCredentialCache) GetOrRetrieve(key string, retrieve func() (*config.AssumeRoleResult, error)) (*config.AssumeRoleResult, bool, error) {
+func (cache *testProcessCredentialCache) GetOrRetrieve(_ context.Context, key string, retrieve func() (*config.AssumeRoleResult, error)) (*config.AssumeRoleResult, bool, error) {
 	cache.key = key
 	if cache.err != nil {
 		return nil, false, cache.err
@@ -197,7 +197,7 @@ func TestGetProcessCredentialsUsesDefaultCache(t *testing.T) {
 	if err != nil {
 		t.Fatalf("credentialcache.New() error = %v", err)
 	}
-	if _, _, err := cache.GetOrRetrieve(key, func() (*config.AssumeRoleResult, error) { return want, nil }); err != nil {
+	if _, _, err := cache.GetOrRetrieve(t.Context(), key, func() (*config.AssumeRoleResult, error) { return want, nil }); err != nil {
 		t.Fatalf("populate cache: %v", err)
 	}
 

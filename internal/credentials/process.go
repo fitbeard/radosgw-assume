@@ -14,7 +14,7 @@ import (
 )
 
 type processCredentialCache interface {
-	GetOrRetrieve(string, func() (*config.AssumeRoleResult, error)) (*config.AssumeRoleResult, bool, error)
+	GetOrRetrieve(context.Context, string, func() (*config.AssumeRoleResult, error)) (*config.AssumeRoleResult, bool, error)
 }
 
 type processCredentialDependencies struct {
@@ -76,7 +76,7 @@ func getProcessCredentials(ctx context.Context, options ProcessRequestOptions, d
 		return nil, fmt.Errorf("initialize credential cache: %w", err)
 	}
 
-	result, cacheHit, err := cache.GetOrRetrieve(cacheKey, retrieve)
+	result, cacheHit, err := cache.GetOrRetrieve(ctx, cacheKey, retrieve)
 	if err != nil {
 		return nil, err
 	}
