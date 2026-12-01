@@ -933,6 +933,44 @@ func TestCLIRunnerFailures(t *testing.T) {
 	}
 }
 
+func TestCLIRunnerExplicitConfigFile(t *testing.T) {
+	runner, _, stderr := newTestCLIRunner(t)
+	awsConfig := ini.Empty()
+	profileConfig := &config.ProfileConfig{EndpointURL: "https://storage.example.com", RoleArn: "arn:role"}
+	var loadedPath string
+	var executedEnv []string
+
+	runner.loadAWSConfigFromPath = func(path string) (*ini.File, error) {
+		loadedPath = path
+		return awsConfig, nil
+	}
+	runner.getProfile = func(name string, gotConfig *ini.File) (*config.ProfileConfig, error) {
+		if name != "myprofile" || gotConfig != awsConfig {
+			t.Errorf("getProfile(%q, %p) unexpected", name, gotConfig)
+		}
+		return profileConfig, nil
+	}
+	runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+		return testAssumeRoleResult(options.ProfileName), nil
+	}
+	runner.environ = func() []string { return []string{"PATH=/usr/bin"} }
+	runner.execCommand = func(command, environment []string) error {
+		executedEnv = environment
+		return nil
+	}
+
+	exitCode := runner.run("radosgw-assume", []string{"exec", "--config", "/tmp/custom-aws.ini", "-p", "myprofile", "--", "aws", "s3", "ls"})
+	if exitCode != 0 {
+		t.Fatalf("run() exit code = %d, want 0; stderr: %s", exitCode, stderr.String())
+	}
+	if loadedPath != "/tmp/custom-aws.ini" {
+		t.Errorf("loadAWSConfigFromPath() path = %q, want /tmp/custom-aws.ini", loadedPath)
+	}
+	if got := environmentValue(executedEnv, "AWS_CONFIG_FILE"); got != "/tmp/custom-aws.ini" {
+		t.Errorf("exec child AWS_CONFIG_FILE = %q, want /tmp/custom-aws.ini", got)
+	}
+}
+
 func newTestCLIRunner(t *testing.T) (*cliRunner, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
 	stdout := &bytes.Buffer{}
@@ -942,6 +980,10 @@ func newTestCLIRunner(t *testing.T) (*cliRunner, *bytes.Buffer, *bytes.Buffer) {
 		stderr: stderr,
 		loadAWSConfig: func() (*ini.File, error) {
 			t.Fatal("unexpected loadAWSConfig() call")
+			return nil, nil
+		},
+		loadAWSConfigFromPath: func(string) (*ini.File, error) {
+			t.Fatal("unexpected loadAWSConfigFromPath() call")
 			return nil, nil
 		},
 		loadEnvConfig: func() (*config.ProfileConfig, error) {

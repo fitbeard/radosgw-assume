@@ -95,6 +95,7 @@ radosgw_oidc_provider = https://oidc.example.com
 
 	t.Run("public loader uses home directory", func(t *testing.T) {
 		homeDirectory := t.TempDir()
+		t.Setenv("AWS_CONFIG_FILE", "")
 		t.Setenv("HOME", homeDirectory)
 		config, err := LoadAWSConfig()
 		if err != nil {
@@ -104,10 +105,93 @@ radosgw_oidc_provider = https://oidc.example.com
 			t.Fatal("LoadAWSConfig() returned nil config")
 		}
 	})
+
+	t.Run("uses AWS_CONFIG_FILE over home directory", func(t *testing.T) {
+		customPath := filepath.Join(t.TempDir(), "custom-aws-config")
+		if err := os.WriteFile(customPath, []byte("[profile env-file]\nendpoint_url = https://env-file.example.com\n"), 0o600); err != nil {
+			t.Fatalf("write custom config: %v", err)
+		}
+		dependencies := testConfigLoadDependencies("")
+		dependencies.getenv = func(key string) string {
+			if key == "AWS_CONFIG_FILE" {
+				return customPath
+			}
+			return ""
+		}
+		dependencies.userHomeDir = func() (string, error) {
+			t.Fatal("userHomeDir() must not be called when AWS_CONFIG_FILE is set")
+			return "", nil
+		}
+
+		loaded, err := loadAWSConfig(dependencies)
+		if err != nil {
+			t.Fatalf("loadAWSConfig() error = %v", err)
+		}
+		section, err := loaded.GetSection("profile env-file")
+		if err != nil {
+			t.Fatalf("missing profile from AWS_CONFIG_FILE: %v", err)
+		}
+		if got := section.Key("endpoint_url").String(); got != "https://env-file.example.com" {
+			t.Errorf("endpoint_url = %q, want https://env-file.example.com", got)
+		}
+	})
+
+	t.Run("public loader respects AWS_CONFIG_FILE", func(t *testing.T) {
+		customPath := filepath.Join(t.TempDir(), "aws.ini")
+		if err := os.WriteFile(customPath, []byte("[profile custom]\nendpoint_url = https://custom.example.com\n"), 0o600); err != nil {
+			t.Fatalf("write custom config: %v", err)
+		}
+		t.Setenv("AWS_CONFIG_FILE", customPath)
+
+		loaded, err := LoadAWSConfig()
+		if err != nil {
+			t.Fatalf("LoadAWSConfig() error = %v", err)
+		}
+		if _, err := loaded.GetSection("profile custom"); err != nil {
+			t.Errorf("LoadAWSConfig() did not load profile from AWS_CONFIG_FILE: %v", err)
+		}
+	})
+}
+
+func TestLoadAWSConfigFromPath(t *testing.T) {
+	t.Run("loads explicit config file", func(t *testing.T) {
+		customPath := filepath.Join(t.TempDir(), "explicit.ini")
+		if err := os.WriteFile(customPath, []byte("[profile explicit]\nendpoint_url = https://explicit.example.com\n"), 0o600); err != nil {
+			t.Fatalf("write explicit config: %v", err)
+		}
+
+		loaded, err := LoadAWSConfigFromPath(customPath)
+		if err != nil {
+			t.Fatalf("LoadAWSConfigFromPath() error = %v", err)
+		}
+		section, err := loaded.GetSection("profile explicit")
+		if err != nil {
+			t.Fatalf("missing profile from explicit config: %v", err)
+		}
+		if got := section.Key("endpoint_url").String(); got != "https://explicit.example.com" {
+			t.Errorf("endpoint_url = %q, want https://explicit.example.com", got)
+		}
+	})
+
+	t.Run("missing explicit file returns error", func(t *testing.T) {
+		missingPath := filepath.Join(t.TempDir(), "does-not-exist.ini")
+		_, err := LoadAWSConfigFromPath(missingPath)
+		if err == nil || !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), "AWS config file not found") {
+			t.Errorf("LoadAWSConfigFromPath() error = %v, want not found error", err)
+		}
+	})
+
+	t.Run("empty path returns error", func(t *testing.T) {
+		_, err := LoadAWSConfigFromPath("")
+		if err == nil || !strings.Contains(err.Error(), "path cannot be empty") {
+			t.Errorf("LoadAWSConfigFromPath(\"\") error = %v, want empty path error", err)
+		}
+	})
 }
 
 func testConfigLoadDependencies(homeDirectory string) configLoadDependencies {
 	dependencies := newConfigLoadDependencies()
+	dependencies.getenv = func(string) string { return "" }
 	dependencies.userHomeDir = func() (string, error) { return homeDirectory, nil }
 	return dependencies
 }

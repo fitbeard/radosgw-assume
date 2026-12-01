@@ -26,6 +26,7 @@ type cliRunner struct {
 	stdoutIsTerminal       bool
 
 	loadAWSConfig         func() (*ini.File, error)
+	loadAWSConfigFromPath func(string) (*ini.File, error)
 	loadEnvConfig         func() (*config.ProfileConfig, error)
 	getProfiles           func(*ini.File) []string
 	getProfile            func(string, *ini.File) (*config.ProfileConfig, error)
@@ -46,6 +47,7 @@ func newCLIRunner(stdout, stderr io.Writer) *cliRunner {
 		deferInteractiveExport: shouldDeferInteractiveExport(stdout, processIsForeground()),
 		stdoutIsTerminal:       isTerminalOutput(stdout),
 		loadAWSConfig:          config.LoadAWSConfig,
+		loadAWSConfigFromPath:  config.LoadAWSConfigFromPath,
 		loadEnvConfig:          config.GetProfileConfigFromEnv,
 		getProfiles:            config.GetRadosGWProfiles,
 		getProfile:             config.GetProfileConfig,
