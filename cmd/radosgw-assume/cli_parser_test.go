@@ -30,9 +30,10 @@ func TestParseCLIArguments(t *testing.T) {
 		},
 		{
 			name: "short options",
-			args: []string{"-p", "profile", "-v", "-d", "3600", "-s", "test-session"},
+			args: []string{"-p", "profile", "-c", "/tmp/aws-config", "-v", "-d", "3600", "-s", "test-session"},
 			want: cliOptions{
 				profileName:     "profile",
+				configFile:      "/tmp/aws-config",
 				verbose:         true,
 				sessionDuration: time.Hour,
 				sessionName:     "test-session",
@@ -198,7 +199,7 @@ func TestParseCLIArgumentsErrors(t *testing.T) {
 		{name: "config value missing", args: []string{"--config"}, wantMessage: "config flag requires a value"},
 		{name: "config value is another flag", args: []string{"--config", "--verbose"}, wantMessage: "config flag requires a value"},
 		{name: "config empty", args: []string{"--config", ""}, wantMessage: "config file path cannot be empty"},
-		{name: "config repeated", args: []string{"--config", "/first", "--config", "/second"}, wantMessage: "config flag specified more than once"},
+		{name: "config repeated", args: []string{"--config", "/first", "-c", "/second"}, wantMessage: "config flag specified more than once"},
 		{name: "config and environment", args: []string{"--config", "/tmp/aws.ini", "--env"}, wantMessage: "--env and --config cannot be used together"},
 		{name: "unknown flag", args: []string{"--unknown"}, wantMessage: "unknown flag '--unknown'"},
 		{name: "positional profile", args: []string{"profile"}, wantMessage: "unexpected argument 'profile': select a profile with -p or --profile"},

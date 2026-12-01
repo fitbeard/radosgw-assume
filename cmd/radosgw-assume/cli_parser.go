@@ -184,9 +184,9 @@ func parseSharedOption(program string, args []string, index *int, options *cliOp
 		options.useEnv = true
 	case "--show-credentials":
 		options.showCredentials = true
-	case "--config":
+	case "-c", "--config":
 		if *index+1 >= len(args) || strings.HasPrefix(args[*index+1], "-") {
-			return false, true, fmt.Errorf("config flag requires a value\nUsage: %s --config FILE [-p PROFILE]", program)
+			return false, true, fmt.Errorf("config flag requires a value\nUsage: %s -c FILE [-p PROFILE]", program)
 		}
 		if options.configFile != "" {
 			return false, true, fmt.Errorf("config flag specified more than once\nUse -h or --help for usage information")
