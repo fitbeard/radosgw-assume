@@ -43,6 +43,14 @@ func TestShellPromptBootstrap(t *testing.T) {
 			printCode: `print -r -- "${POWERLEVEL9K_LEFT_PROMPT_ELEMENTS[1]}"`,
 			want:      "radosgw_assume",
 		},
+		{
+			name:       "fish",
+			shell:      "fish",
+			rcName:     filepath.Join(".config", "fish", "config.fish"),
+			rcContents: "function fish_prompt; printf 'base> '; end\n",
+			printCode:  "fish_prompt",
+			want:       "[rgw:test]",
+		},
 	}
 
 	for _, tt := range tests {
@@ -53,10 +61,11 @@ func TestShellPromptBootstrap(t *testing.T) {
 			}
 			temporaryDirectory := t.TempDir()
 			homeDirectory := filepath.Join(temporaryDirectory, "home")
-			if err := os.Mkdir(homeDirectory, 0o700); err != nil {
-				t.Fatalf("create home directory: %v", err)
+			rcPath := filepath.Join(homeDirectory, tt.rcName)
+			if err := os.MkdirAll(filepath.Dir(rcPath), 0o700); err != nil {
+				t.Fatalf("create shell config directory: %v", err)
 			}
-			if err := os.WriteFile(filepath.Join(homeDirectory, tt.rcName), []byte(tt.rcContents), 0o600); err != nil {
+			if err := os.WriteFile(rcPath, []byte(tt.rcContents), 0o600); err != nil {
 				t.Fatalf("write shell config: %v", err)
 			}
 			t.Setenv("TMPDIR", temporaryDirectory)
