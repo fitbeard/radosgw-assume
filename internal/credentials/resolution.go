@@ -63,6 +63,11 @@ func resolveCredentialConfig(profileName string, profileConfig *config.ProfileCo
 	if roleSessionName == "" {
 		roleSessionName = sourceConfig.RoleSessionName
 	}
+	if roleSessionName != "" {
+		if err := config.ValidateSessionName(roleSessionName); err != nil {
+			return nil, fmt.Errorf("profile '%s': invalid role_session_name %q: %w", profileName, roleSessionName, err)
+		}
+	}
 
 	return &resolvedCredentialConfig{
 		sourceConfig:    sourceConfig,

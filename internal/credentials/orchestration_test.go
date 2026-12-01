@@ -248,6 +248,28 @@ func TestGetCredentials_InheritsRoleSessionNameFromSourceProfile(t *testing.T) {
 	}
 }
 
+func TestGetCredentials_RejectsInvalidRoleSessionNameBeforeAuthentication(t *testing.T) {
+	dependencies := newTestCredentialDependencies(t, &bytes.Buffer{})
+	profileConfig := &config.ProfileConfig{
+		EndpointURL:         "https://storage.example.com",
+		RoleArn:             "arn:aws:iam::123456789012:role/TestRole",
+		RoleSessionName:     "bad_session",
+		RadosGWOIDCProvider: "https://oidc.example.com",
+		RadosGWOIDCClientID: "test-client",
+		RadosGWOIDCAuthType: config.AuthTypeDevice,
+	}
+
+	_, err := getCredentials(t.Context(), RequestOptions{
+		ProfileName:     "test-profile",
+		ProfileConfig:   profileConfig,
+		AWSConfig:       ini.Empty(),
+		SessionDuration: time.Hour,
+	}, dependencies)
+	if err == nil || !strings.Contains(err.Error(), "role_session_name") {
+		t.Errorf("getCredentials() error = %v, want invalid role_session_name error before authentication", err)
+	}
+}
+
 func TestGetCredentials_DependencyErrors(t *testing.T) {
 	tests := []struct {
 		name        string
