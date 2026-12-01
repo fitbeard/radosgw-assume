@@ -1,6 +1,9 @@
 package config
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 const (
 	// DefaultOIDCScope is used when an authentication profile omits its scope.
@@ -100,6 +103,29 @@ func (verification SSLVerification) Validate() error {
 	}
 }
 
+// ValidateSessionName validates that a role session name contains only
+// alphanumeric characters and dashes, and does not start or end with a dash.
+func ValidateSessionName(name string) error {
+	if name == "" {
+		return fmt.Errorf("session name cannot be empty")
+	}
+	if strings.HasPrefix(name, "-") {
+		return fmt.Errorf("session name cannot start with a dash")
+	}
+	if strings.HasSuffix(name, "-") {
+		return fmt.Errorf("session name cannot end with a dash")
+	}
+	for index := 0; index < len(name); index++ {
+		character := name[index]
+		if character == '-' || character >= 'a' && character <= 'z' ||
+			character >= 'A' && character <= 'Z' || character >= '0' && character <= '9' {
+			continue
+		}
+		return fmt.Errorf("session name can only contain alphanumeric characters (a-z, A-Z, 0-9) and dashes (-)")
+	}
+	return nil
+}
+
 // ValidateValues validates values that may be specified on either a complete
 // profile or a partial profile participating in source_profile inheritance.
 func (profileConfig *ProfileConfig) ValidateValues() error {
@@ -112,7 +138,15 @@ func (profileConfig *ProfileConfig) ValidateValues() error {
 	if err := profileConfig.RadosGWOIDCPKCEMethod.Validate(); err != nil {
 		return err
 	}
-	return profileConfig.RadosGWSSLVerify.Validate()
+	if err := profileConfig.RadosGWSSLVerify.Validate(); err != nil {
+		return err
+	}
+	if profileConfig.RoleSessionName != "" {
+		if err := ValidateSessionName(profileConfig.RoleSessionName); err != nil {
+			return fmt.Errorf("invalid role_session_name %q: %w", profileConfig.RoleSessionName, err)
+		}
+	}
+	return nil
 }
 
 // Normalize returns a validated copy with defaults applied. Call it only after

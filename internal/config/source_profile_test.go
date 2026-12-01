@@ -180,30 +180,41 @@ source_profile = missing
 }
 
 func TestResolveSourceProfileRejectsInvalidInheritedValue(t *testing.T) {
-	awsConfig, err := ini.Load([]byte(`[profile source]
+	for _, test := range []struct {
+		name        string
+		setting     string
+		wantContain string
+	}{
+		{name: "PKCE method", setting: "radosgw_oidc_pkce_method = s256", wantContain: "radosgw_oidc_pkce_method"},
+		{name: "role session name", setting: "role_session_name = bad_session", wantContain: "role_session_name"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			awsConfig, err := ini.Load([]byte(`[profile source]
 endpoint_url = https://storage.example.com
 radosgw_oidc_provider = https://oidc.example.com
 radosgw_oidc_client_id = test-client
-radosgw_oidc_pkce_method = s256
+` + test.setting + `
 
 [profile target]
 source_profile = source
 role_arn = arn:aws:iam::123456789012:role/TestRole
 `))
-	if err != nil {
-		t.Fatalf("ini.Load() error = %v", err)
-	}
-	target, err := GetProfileConfig("target", awsConfig)
-	if err != nil {
-		t.Fatalf("GetProfileConfig() error = %v", err)
-	}
+			if err != nil {
+				t.Fatalf("ini.Load() error = %v", err)
+			}
+			target, err := GetProfileConfig("target", awsConfig)
+			if err != nil {
+				t.Fatalf("GetProfileConfig() error = %v", err)
+			}
 
-	resolved, err := ResolveSourceProfile(target, awsConfig, false)
-	if err == nil || !strings.Contains(err.Error(), "profile 'source'") || !strings.Contains(err.Error(), "radosgw_oidc_pkce_method") {
-		t.Errorf("ResolveSourceProfile() error = %v, want source-specific PKCE error", err)
-	}
-	if resolved != nil {
-		t.Errorf("ResolveSourceProfile() = %#v, want nil", resolved)
+			resolved, err := ResolveSourceProfile(target, awsConfig, false)
+			if err == nil || !strings.Contains(err.Error(), "profile 'source'") || !strings.Contains(err.Error(), test.wantContain) {
+				t.Errorf("ResolveSourceProfile() error = %v, want source-specific %s error", err, test.wantContain)
+			}
+			if resolved != nil {
+				t.Errorf("ResolveSourceProfile() = %#v, want nil", resolved)
+			}
+		})
 	}
 }
 

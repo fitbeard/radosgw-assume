@@ -143,6 +143,7 @@ func TestProfileConfigNormalizeErrors(t *testing.T) {
 		{name: "auth type", profile: &ProfileConfig{RadosGWOIDCAuthType: "password"}, wantContain: "radosgw_oidc_auth_type"},
 		{name: "PKCE method", profile: &ProfileConfig{RadosGWOIDCPKCEMethod: "s256"}, wantContain: "radosgw_oidc_pkce_method"},
 		{name: "SSL verification", profile: &ProfileConfig{RadosGWSSLVerify: "yes"}, wantContain: "radosgw_ssl_verify"},
+		{name: "role session name", profile: &ProfileConfig{RoleSessionName: "bad_session"}, wantContain: "role_session_name"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			result, err := test.profile.Normalize()

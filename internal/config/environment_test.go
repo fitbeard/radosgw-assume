@@ -152,6 +152,17 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			wantErr:        true,
 			wantErrContain: "radosgw_ssl_verify",
 		},
+		{
+			name: "invalid role session name",
+			envVars: map[string]string{
+				"AWS_ENDPOINT_URL":          "https://test.example.com",
+				"RADOSGW_OIDC_PROVIDER":     "https://oidc.example.com",
+				"RADOSGW_OIDC_CLIENT_ID":    "test-client",
+				"RADOSGW_ROLE_SESSION_NAME": "-invalid",
+			},
+			wantErr:        true,
+			wantErrContain: "role_session_name",
+		},
 	}
 
 	for _, test := range tests {

@@ -157,6 +157,7 @@ func TestGetProfileConfigRejectsInvalidValues(t *testing.T) {
 		{name: "auth type", setting: "radosgw_oidc_auth_type = password", wantContain: "radosgw_oidc_auth_type"},
 		{name: "PKCE method", setting: "radosgw_oidc_pkce_method = s256", wantContain: "radosgw_oidc_pkce_method"},
 		{name: "SSL verification", setting: "radosgw_ssl_verify = yes", wantContain: "radosgw_ssl_verify"},
+		{name: "role session name", setting: "role_session_name = invalid_session", wantContain: "role_session_name"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			awsConfig, err := ini.Load([]byte("[profile invalid]\nendpoint_url = https://storage.example.com\n" + test.setting + "\n"))
