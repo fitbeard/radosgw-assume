@@ -8,6 +8,8 @@ import (
 	"github.com/fitbeard/radosgw-assume/internal/auth"
 	"github.com/fitbeard/radosgw-assume/internal/config"
 	"github.com/fitbeard/radosgw-assume/internal/sts"
+
+	"gopkg.in/ini.v1"
 )
 
 // GetCredentials orchestrates the authentication and role assumption process.
@@ -20,6 +22,9 @@ func GetCredentials(ctx context.Context, options RequestOptions) (*config.Assume
 
 	dependencies := newCredentialDependencies()
 	dependencies.stderr = output
+	dependencies.resolveSourceProfile = func(profileConfig *config.ProfileConfig, awsConfig *ini.File, verboseMode bool) (*config.ProfileConfig, error) {
+		return config.ResolveSourceProfileWithOutput(profileConfig, awsConfig, verboseMode, output)
+	}
 	dependencies.authenticateDevice = func(ctx context.Context, options auth.OIDCOptions) (string, error) {
 		return auth.AuthenticateDeviceFlowWithOutput(ctx, options, output)
 	}

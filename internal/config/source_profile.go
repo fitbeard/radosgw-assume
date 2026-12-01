@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -10,10 +11,19 @@ import (
 
 // ResolveSourceProfile resolves source_profile inheritance
 func ResolveSourceProfile(profileConfig *ProfileConfig, awsConfig *ini.File, verboseMode bool) (*ProfileConfig, error) {
-	return resolveSourceProfile(profileConfig, awsConfig, verboseMode, nil)
+	return ResolveSourceProfileWithOutput(profileConfig, awsConfig, verboseMode, os.Stderr)
 }
 
-func resolveSourceProfile(profileConfig *ProfileConfig, awsConfig *ini.File, verboseMode bool, chain []string) (*ProfileConfig, error) {
+// ResolveSourceProfileWithOutput resolves source_profile inheritance and writes
+// verbose diagnostics to output. When output is nil, it writes to os.Stderr.
+func ResolveSourceProfileWithOutput(profileConfig *ProfileConfig, awsConfig *ini.File, verboseMode bool, output io.Writer) (*ProfileConfig, error) {
+	if output == nil {
+		output = os.Stderr
+	}
+	return resolveSourceProfile(profileConfig, awsConfig, verboseMode, output, nil)
+}
+
+func resolveSourceProfile(profileConfig *ProfileConfig, awsConfig *ini.File, verboseMode bool, output io.Writer, chain []string) (*ProfileConfig, error) {
 	if profileConfig.SourceProfile == "" {
 		return profileConfig, nil
 	}
@@ -28,13 +38,13 @@ func resolveSourceProfile(profileConfig *ProfileConfig, awsConfig *ini.File, ver
 	chain = append(chain, sourceProfile)
 
 	if verboseMode {
-		_, _ = fmt.Fprintf(os.Stderr, "# Resolving source profile: %s\n", sourceProfile)
+		_, _ = fmt.Fprintf(output, "# Resolving source profile: %s\n", sourceProfile)
 	}
 	sourceConfig, err := getProfileConfigForResolution(sourceProfile, awsConfig)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve source_profile chain %s: %w", strings.Join(chain, " -> "), err)
 	}
-	resolvedSourceConfig, err := resolveSourceProfile(sourceConfig, awsConfig, verboseMode, chain)
+	resolvedSourceConfig, err := resolveSourceProfile(sourceConfig, awsConfig, verboseMode, output, chain)
 	if err != nil {
 		return nil, err
 	}

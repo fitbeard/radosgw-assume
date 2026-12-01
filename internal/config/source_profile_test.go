@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -241,5 +242,47 @@ role_arn = arn:aws:iam::123456789012:role/Leaf
 	}
 	if resolvedConfig.EndpointURL != "https://default.example.com" {
 		t.Errorf("EndpointURL = %q, want https://default.example.com", resolvedConfig.EndpointURL)
+	}
+}
+
+func TestResolveSourceProfileWithOutputWritesVerboseDiagnostics(t *testing.T) {
+	awsConfig, err := ini.Load([]byte(`[profile base]
+endpoint_url = https://base.example.com
+radosgw_oidc_auth_type = token
+
+[profile shared]
+source_profile = base
+
+[profile leaf]
+source_profile = shared
+role_arn = arn:aws:iam::123456789012:role/Leaf
+`))
+	if err != nil {
+		t.Fatalf("ini.Load() error = %v", err)
+	}
+	leaf, err := GetProfileConfig("leaf", awsConfig)
+	if err != nil {
+		t.Fatalf("GetProfileConfig() error = %v", err)
+	}
+
+	var verboseOutput bytes.Buffer
+	if _, err := ResolveSourceProfileWithOutput(leaf, awsConfig, true, &verboseOutput); err != nil {
+		t.Fatalf("ResolveSourceProfileWithOutput(verbose=true) error = %v", err)
+	}
+	for _, want := range []string{
+		"# Resolving source profile: shared\n",
+		"# Resolving source profile: base\n",
+	} {
+		if !strings.Contains(verboseOutput.String(), want) {
+			t.Errorf("verbose output = %q, want %q", verboseOutput.String(), want)
+		}
+	}
+
+	var quietOutput bytes.Buffer
+	if _, err := ResolveSourceProfileWithOutput(leaf, awsConfig, false, &quietOutput); err != nil {
+		t.Fatalf("ResolveSourceProfileWithOutput(verbose=false) error = %v", err)
+	}
+	if quietOutput.Len() != 0 {
+		t.Errorf("non-verbose output = %q, want empty", quietOutput.String())
 	}
 }
