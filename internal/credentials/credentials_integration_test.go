@@ -1,6 +1,7 @@
 package credentials
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -376,6 +377,46 @@ role_arn = arn:aws:iam::123456789012:role/TestRole
 	}
 	if receivedSessionName != "base-session" {
 		t.Errorf("STS RoleSessionName = %q, want base-session", receivedSessionName)
+	}
+}
+
+func TestGetCredentials_RoutesSourceProfileVerboseDiagnosticsToOutput(t *testing.T) {
+	t.Setenv("RADOSGW_OIDC_TOKEN", "")
+	awsConfig, err := ini.Load([]byte(`[profile base]
+endpoint_url = https://storage.example.com
+radosgw_oidc_auth_type = token
+
+[profile shared]
+source_profile = base
+
+[profile derived]
+source_profile = shared
+role_arn = arn:aws:iam::123456789012:role/TestRole
+`))
+	if err != nil {
+		t.Fatalf("ini.Load() error = %v", err)
+	}
+	profileConfig, err := config.GetProfileConfig("derived", awsConfig)
+	if err != nil {
+		t.Fatalf("GetProfileConfig() error = %v", err)
+	}
+
+	var output bytes.Buffer
+	options := testRequestOptions("derived", profileConfig, awsConfig)
+	options.Verbose = true
+	options.Output = &output
+
+	_, err = GetCredentials(t.Context(), options)
+	if err == nil || !strings.Contains(err.Error(), "RADOSGW_OIDC_TOKEN") {
+		t.Fatalf("GetCredentials() error = %v, want missing RADOSGW_OIDC_TOKEN", err)
+	}
+	for _, want := range []string{
+		"# Resolving source profile: shared\n",
+		"# Resolving source profile: base\n",
+	} {
+		if !strings.Contains(output.String(), want) {
+			t.Errorf("output = %q, want %q", output.String(), want)
+		}
 	}
 }
 
