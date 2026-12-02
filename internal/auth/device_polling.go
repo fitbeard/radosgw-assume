@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/fitbeard/radosgw-assume/internal/config"
 	"github.com/fitbeard/radosgw-assume/pkg/duration"
 )
 
@@ -14,6 +15,7 @@ type deviceTokenPoll struct {
 	client      *http.Client
 	endpoint    string
 	data        url.Values
+	tokenType   config.TokenType
 	providerURL string
 	interval    time.Duration
 	lifetime    time.Duration
@@ -56,7 +58,7 @@ func pollDeviceToken(ctx context.Context, poll deviceTokenPoll, verboseMode bool
 
 		switch response.StatusCode {
 		case http.StatusOK:
-			accessToken, err := accessTokenFromOIDCResponse(tokenResponse, poll.providerURL)
+			token, err := tokenFromOIDCResponse(tokenResponse, poll.tokenType, poll.providerURL)
 			if err != nil {
 				progress.StopQuiet()
 				return "", err
@@ -66,7 +68,7 @@ func pollDeviceToken(ctx context.Context, poll deviceTokenPoll, verboseMode bool
 			if verboseMode {
 				_, _ = fmt.Fprintln(dependencies.stderr, "# ✓ Authentication successful!")
 			}
-			return accessToken, nil
+			return token, nil
 		case http.StatusBadRequest:
 			switch tokenResponse.Error {
 			case "authorization_pending":

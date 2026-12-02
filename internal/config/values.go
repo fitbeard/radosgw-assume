@@ -47,6 +47,33 @@ func (authType AuthType) Validate() error {
 	}
 }
 
+// TokenType identifies which token from an OIDC token response is exchanged
+// with RadosGW STS.
+type TokenType string
+
+const (
+	// TokenTypeAccess uses the OAuth 2.0 access_token (default).
+	TokenTypeAccess TokenType = "access_token"
+	// TokenTypeID uses the OpenID Connect id_token.
+	TokenTypeID TokenType = "id_token"
+)
+
+// Validate reports whether the token type is empty or supported.
+// Empty values are valid because defaults are applied after profile inheritance.
+func (tokenType TokenType) Validate() error {
+	switch tokenType {
+	case "", TokenTypeAccess, TokenTypeID:
+		return nil
+	default:
+		return fmt.Errorf(
+			"invalid radosgw_oidc_token_type %q (supported: %s, %s)",
+			tokenType,
+			TokenTypeAccess,
+			TokenTypeID,
+		)
+	}
+}
+
 // PKCEMethod identifies the proof-key transformation used by an OIDC flow.
 type PKCEMethod string
 
@@ -227,6 +254,9 @@ func (profileConfig *ProfileConfig) ValidateValues() error {
 	if err := profileConfig.RadosGWOIDCAuthType.Validate(); err != nil {
 		return err
 	}
+	if err := profileConfig.RadosGWOIDCTokenType.Validate(); err != nil {
+		return err
+	}
 	if err := profileConfig.RadosGWOIDCPKCEMethod.Validate(); err != nil {
 		return err
 	}
@@ -267,6 +297,9 @@ func (profileConfig *ProfileConfig) Normalize() (*ProfileConfig, error) {
 		normalized.RadosGWOIDCAuthType = AuthTypeDevice
 	}
 	if normalized.RadosGWOIDCAuthType != AuthTypeToken {
+		if normalized.RadosGWOIDCTokenType == "" {
+			normalized.RadosGWOIDCTokenType = TokenTypeAccess
+		}
 		if normalized.RadosGWOIDCScope == "" {
 			normalized.RadosGWOIDCScope = DefaultOIDCScope
 		}

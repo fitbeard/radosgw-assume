@@ -75,6 +75,7 @@ func TestFprintUsageRequiresProfileFlag(t *testing.T) {
 		"radosgw-assume --show-credentials -p myprofile",
 		"radosgw-assume --show-credentials --env",
 		"RADOSGW_OIDC_TOKEN_FILE",
+		"RADOSGW_OIDC_TOKEN_TYPE",
 		"RADOSGW_OIDC_CALLBACK_PORT",
 		"RADOSGW_OIDC_AUTH_TIMEOUT",
 		"RADOSGW_OIDC_DEVICE_QR",

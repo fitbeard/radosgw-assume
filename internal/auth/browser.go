@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"os"
 	"time"
+
+	"github.com/fitbeard/radosgw-assume/internal/config"
 )
 
 type browserFlowTimer interface {
@@ -134,16 +136,20 @@ func authenticateBrowserFlow(ctx context.Context, options OIDCOptions, dependenc
 		_, _ = fmt.Fprintln(dependencies.stderr, "# Exchanging authorization code for tokens...")
 	}
 
-	accessToken, err := setup.exchangeAuthorizationCode(ctx, options, authorizationCode, redirectURI)
+	token, err := setup.exchangeAuthorizationCode(ctx, options, authorizationCode, redirectURI)
 	if err != nil {
 		return "", err
 	}
 
 	if options.Verbose {
-		_, _ = fmt.Fprintln(dependencies.stderr, "# ✓ Successfully obtained access token")
+		if options.TokenType == config.TokenTypeID {
+			_, _ = fmt.Fprintln(dependencies.stderr, "# ✓ Successfully obtained ID token")
+		} else {
+			_, _ = fmt.Fprintln(dependencies.stderr, "# ✓ Successfully obtained access token")
+		}
 	}
 
-	return accessToken, nil
+	return token, nil
 }
 
 func prepareBrowserFlow(ctx context.Context, options OIDCOptions, dependencies browserFlowDependencies) (browserFlowSetup, error) {
@@ -259,7 +265,7 @@ func (setup browserFlowSetup) exchangeAuthorizationCode(ctx context.Context, opt
 	tokenData.Set("redirect_uri", redirectURI)
 	tokenData.Set("code_verifier", setup.codeVerifier)
 
-	return exchangeBrowserAuthorizationCode(ctx, setup.client, setup.endpoints.token, tokenData, options.ProviderURL)
+	return exchangeBrowserAuthorizationCode(ctx, setup.client, setup.endpoints.token, tokenData, options.TokenType, options.ProviderURL)
 }
 
 func (setup browserFlowSetup) authorizationURL(options OIDCOptions, redirectURI string) string {
@@ -294,7 +300,7 @@ func printBrowserAuthenticationWait(stderr io.Writer) {
 	_, _ = fmt.Fprintln(stderr, "# Waiting for authentication...")
 }
 
-func exchangeBrowserAuthorizationCode(ctx context.Context, client *http.Client, tokenEndpoint string, tokenData url.Values, providerURL string) (string, error) {
+func exchangeBrowserAuthorizationCode(ctx context.Context, client *http.Client, tokenEndpoint string, tokenData url.Values, tokenType config.TokenType, providerURL string) (string, error) {
 	response, err := postOIDCForm(ctx, client, tokenEndpoint, tokenData)
 	if err != nil {
 		return "", fmt.Errorf("token exchange failed: %w", err)
@@ -313,5 +319,5 @@ func exchangeBrowserAuthorizationCode(ctx context.Context, client *http.Client, 
 		return "", oidcHTTPStatusError("token exchange", response.StatusCode, body, providerURL)
 	}
 
-	return accessTokenFromOIDCResponse(tokenResponse, providerURL)
+	return tokenFromOIDCResponse(tokenResponse, tokenType, providerURL)
 }

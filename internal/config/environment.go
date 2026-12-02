@@ -12,6 +12,7 @@ func GetProfileConfigFromEnv() (*ProfileConfig, error) {
 		RadosGWOIDCProvider:     os.Getenv("RADOSGW_OIDC_PROVIDER"),
 		RadosGWOIDCClientID:     os.Getenv("RADOSGW_OIDC_CLIENT_ID"),
 		RadosGWOIDCAuthType:     AuthType(os.Getenv("RADOSGW_OIDC_AUTH_TYPE")),
+		RadosGWOIDCTokenType:    TokenType(os.Getenv("RADOSGW_OIDC_TOKEN_TYPE")),
 		RadosGWOIDCTokenFile:    os.Getenv("RADOSGW_OIDC_TOKEN_FILE"),
 		RadosGWOIDCScope:        os.Getenv("RADOSGW_OIDC_SCOPE"),
 		RadosGWOIDCPKCEMethod:   PKCEMethod(os.Getenv("RADOSGW_OIDC_PKCE_METHOD")),

@@ -13,6 +13,7 @@ type DeviceAuthResponse struct {
 // TokenResponse represents the OIDC token response
 type TokenResponse struct {
 	AccessToken  string `json:"access_token"`
+	IDToken      string `json:"id_token,omitempty"`
 	TokenType    string `json:"token_type"`
 	ExpiresIn    int    `json:"expires_in"`
 	RefreshToken string `json:"refresh_token,omitempty"`

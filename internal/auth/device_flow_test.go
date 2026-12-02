@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/fitbeard/radosgw-assume/internal/config"
 )
 
 func TestAuthenticateDeviceFlowPolling(t *testing.T) {
@@ -88,6 +90,44 @@ func TestAuthenticateDeviceFlowOptInQRCode(t *testing.T) {
 			t.Errorf("stderr does not contain %q:\n%s", want, stderr.String())
 		}
 	}
+}
+
+func TestAuthenticateDeviceFlowIDToken(t *testing.T) {
+	t.Run("selects id_token when configured", func(t *testing.T) {
+		client := newDeviceFlowHTTPClient(
+			testDeviceHTTPResponse{status: http.StatusOK, body: validDeviceResponse},
+			testDeviceHTTPResponse{status: http.StatusOK, body: `{"access_token":"opaque-access-token","id_token":"signed-id-token"}`},
+		)
+		dependencies, _, _ := newTestDeviceFlowDependencies(io.Discard, client)
+		options := testOIDCOptions()
+		options.TokenType = config.TokenTypeID
+
+		token, err := authenticateDeviceFlow(t.Context(), options, dependencies)
+		if err != nil {
+			t.Fatalf("authenticateDeviceFlow() error = %v", err)
+		}
+		if token != "signed-id-token" {
+			t.Errorf("token = %q, want signed-id-token", token)
+		}
+	})
+
+	t.Run("errors when id_token is missing from response", func(t *testing.T) {
+		client := newDeviceFlowHTTPClient(
+			testDeviceHTTPResponse{status: http.StatusOK, body: validDeviceResponse},
+			testDeviceHTTPResponse{status: http.StatusOK, body: `{"access_token":"opaque-access-token"}`},
+		)
+		dependencies, _, progress := newTestDeviceFlowDependencies(io.Discard, client)
+		options := testOIDCOptions()
+		options.TokenType = config.TokenTypeID
+
+		_, err := authenticateDeviceFlow(t.Context(), options, dependencies)
+		if err == nil || !strings.Contains(err.Error(), "no id_token received") {
+			t.Errorf("authenticateDeviceFlow() error = %v, want missing id_token error", err)
+		}
+		if !progress.stoppedQuiet {
+			t.Error("progress indicator was not stopped quietly on missing id_token")
+		}
+	})
 }
 
 func TestAuthenticateDeviceFlowUsesDefaultPollingInterval(t *testing.T) {

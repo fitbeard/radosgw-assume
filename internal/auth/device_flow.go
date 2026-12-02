@@ -61,6 +61,7 @@ func authenticateDeviceFlow(ctx context.Context, options OIDCOptions, dependenci
 		client:      client,
 		endpoint:    endpoints.token,
 		data:        tokenData,
+		tokenType:   options.TokenType,
 		providerURL: options.ProviderURL,
 		interval:    pollInterval,
 		lifetime:    deviceLifetime,

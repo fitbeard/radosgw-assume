@@ -175,6 +175,7 @@ Environment Variables (when using -e/--env):
   RADOSGW_ROLE_ARN           - Role ARN to assume (required)
   RADOSGW_ROLE_SESSION_NAME  - Role session name (optional, default: radosgw-assume-TIMESTAMP)
   RADOSGW_OIDC_AUTH_TYPE     - Auth type: device|browser|token (optional, default: device)
+  RADOSGW_OIDC_TOKEN_TYPE    - OIDC token exchanged with STS: access_token|id_token (optional, default: access_token)
   RADOSGW_OIDC_TOKEN         - Pre-existing OIDC token (for token auth type)
   RADOSGW_OIDC_TOKEN_FILE    - Path to file containing an OIDC token (for token auth type)
   RADOSGW_OIDC_SCOPE         - OIDC scope (optional, default: openid, ignored for token auth)
@@ -380,6 +381,7 @@ endpoint_url             = https://storage.example.com
 radosgw_oidc_provider    = https://keycloak.example.com/realms/myrealm
 radosgw_oidc_client_id   = rgw-client-public
 radosgw_oidc_auth_type   = device
+radosgw_oidc_token_type  = access_token  # Optional: access_token (default) or id_token
 radosgw_oidc_pkce_method = S256
 radosgw_ssl_verify       = false
 role_arn                 = arn:aws:iam:::role/examples/KeycloakExample
@@ -412,6 +414,7 @@ export RADOSGW_OIDC_CLIENT_ID="rgw-client-public"
 export RADOSGW_ROLE_ARN="arn:aws:iam:::role/examples/KeycloakExample"
 export RADOSGW_ROLE_SESSION_NAME="my-session" # Optional
 export RADOSGW_OIDC_AUTH_TYPE="device"        # device|browser|token
+export RADOSGW_OIDC_TOKEN_TYPE="access_token" # Optional: access_token (default) or id_token
 export RADOSGW_OIDC_TOKEN_FILE="/path/to/jwt" # Optional: token file for auth_type=token (instead of RADOSGW_OIDC_TOKEN)
 export RADOSGW_OIDC_SCOPE="openid"            # Optional
 export RADOSGW_OIDC_PKCE_METHOD="S256"        # Optional: S256 (default) or plain

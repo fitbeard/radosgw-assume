@@ -14,6 +14,7 @@ type OIDCOptions struct {
 	ClientID     string
 	Scope        string
 	PKCEMethod   config.PKCEMethod
+	TokenType    config.TokenType
 	SSLVerify    bool
 	CABundle     string
 	CallbackPort int
