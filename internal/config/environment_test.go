@@ -7,19 +7,21 @@ import (
 
 func TestGetProfileConfigFromEnv(t *testing.T) {
 	tests := []struct {
-		name            string
-		envVars         map[string]string
-		wantErr         bool
-		wantURL         string
-		wantAuthType    AuthType
-		wantTokenFile   string
-		wantScope       string
-		wantPKCEMethod  PKCEMethod
-		wantSSLVerify   SSLVerification
-		wantCABundle    string
-		wantRoleARN     string
-		wantSessionName string
-		wantErrContain  string
+		name             string
+		envVars          map[string]string
+		wantErr          bool
+		wantURL          string
+		wantAuthType     AuthType
+		wantTokenFile    string
+		wantScope        string
+		wantPKCEMethod   PKCEMethod
+		wantCallbackPort string
+		wantAuthTimeout  string
+		wantSSLVerify    SSLVerification
+		wantCABundle     string
+		wantRoleARN      string
+		wantSessionName  string
+		wantErrContain   string
 	}{
 		{
 			name: "complete OIDC config",
@@ -49,25 +51,29 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 		{
 			name: "with all optional OIDC values",
 			envVars: map[string]string{
-				"AWS_ENDPOINT_URL":          "https://test.example.com",
-				"RADOSGW_OIDC_PROVIDER":     "https://oidc.example.com",
-				"RADOSGW_OIDC_CLIENT_ID":    "test-client",
-				"RADOSGW_OIDC_AUTH_TYPE":    "browser",
-				"RADOSGW_OIDC_SCOPE":        "openid profile",
-				"RADOSGW_OIDC_PKCE_METHOD":  "plain",
-				"RADOSGW_SSL_VERIFY":        "false",
-				"AWS_CA_BUNDLE":             "/etc/ssl/custom-ca.pem",
-				"RADOSGW_ROLE_ARN":          "arn:aws:iam::123456789012:role/TestRole",
-				"RADOSGW_ROLE_SESSION_NAME": "custom-session",
+				"AWS_ENDPOINT_URL":           "https://test.example.com",
+				"RADOSGW_OIDC_PROVIDER":      "https://oidc.example.com",
+				"RADOSGW_OIDC_CLIENT_ID":     "test-client",
+				"RADOSGW_OIDC_AUTH_TYPE":     "browser",
+				"RADOSGW_OIDC_SCOPE":         "openid profile",
+				"RADOSGW_OIDC_PKCE_METHOD":   "plain",
+				"RADOSGW_OIDC_CALLBACK_PORT": "8400",
+				"RADOSGW_OIDC_AUTH_TIMEOUT":  "2m",
+				"RADOSGW_SSL_VERIFY":         "false",
+				"AWS_CA_BUNDLE":              "/etc/ssl/custom-ca.pem",
+				"RADOSGW_ROLE_ARN":           "arn:aws:iam::123456789012:role/TestRole",
+				"RADOSGW_ROLE_SESSION_NAME":  "custom-session",
 			},
-			wantURL:         "https://test.example.com",
-			wantAuthType:    AuthTypeBrowser,
-			wantScope:       "openid profile",
-			wantPKCEMethod:  PKCEMethodPlain,
-			wantSSLVerify:   SSLVerificationFalse,
-			wantCABundle:    "/etc/ssl/custom-ca.pem",
-			wantRoleARN:     "arn:aws:iam::123456789012:role/TestRole",
-			wantSessionName: "custom-session",
+			wantURL:          "https://test.example.com",
+			wantAuthType:     AuthTypeBrowser,
+			wantScope:        "openid profile",
+			wantPKCEMethod:   PKCEMethodPlain,
+			wantCallbackPort: "8400",
+			wantAuthTimeout:  "2m",
+			wantSSLVerify:    SSLVerificationFalse,
+			wantCABundle:     "/etc/ssl/custom-ca.pem",
+			wantRoleARN:      "arn:aws:iam::123456789012:role/TestRole",
+			wantSessionName:  "custom-session",
 		},
 		{
 			name: "with custom session name",
@@ -181,6 +187,28 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			wantErrContain: "cannot be used together",
 		},
 		{
+			name: "invalid callback port",
+			envVars: map[string]string{
+				"AWS_ENDPOINT_URL":           "https://test.example.com",
+				"RADOSGW_OIDC_PROVIDER":      "https://oidc.example.com",
+				"RADOSGW_OIDC_CLIENT_ID":     "test-client",
+				"RADOSGW_OIDC_CALLBACK_PORT": "99999",
+			},
+			wantErr:        true,
+			wantErrContain: "radosgw_oidc_callback_port",
+		},
+		{
+			name: "invalid auth timeout",
+			envVars: map[string]string{
+				"AWS_ENDPOINT_URL":          "https://test.example.com",
+				"RADOSGW_OIDC_PROVIDER":     "https://oidc.example.com",
+				"RADOSGW_OIDC_CLIENT_ID":    "test-client",
+				"RADOSGW_OIDC_AUTH_TIMEOUT": "30m",
+			},
+			wantErr:        true,
+			wantErrContain: "radosgw_oidc_auth_timeout",
+		},
+		{
 			name: "invalid role session name",
 			envVars: map[string]string{
 				"AWS_ENDPOINT_URL":          "https://test.example.com",
@@ -204,6 +232,8 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 				"RADOSGW_OIDC_TOKEN_FILE",
 				"RADOSGW_OIDC_SCOPE",
 				"RADOSGW_OIDC_PKCE_METHOD",
+				"RADOSGW_OIDC_CALLBACK_PORT",
+				"RADOSGW_OIDC_AUTH_TIMEOUT",
 				"RADOSGW_SSL_VERIFY",
 				"AWS_CA_BUNDLE",
 				"RADOSGW_ROLE_ARN",
@@ -246,6 +276,12 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			}
 			if profileConfig.RadosGWOIDCPKCEMethod != test.wantPKCEMethod {
 				t.Errorf("GetProfileConfigFromEnv() pkce_method = %v, want %v", profileConfig.RadosGWOIDCPKCEMethod, test.wantPKCEMethod)
+			}
+			if profileConfig.RadosGWOIDCCallbackPort != test.wantCallbackPort {
+				t.Errorf("GetProfileConfigFromEnv() callback_port = %q, want %q", profileConfig.RadosGWOIDCCallbackPort, test.wantCallbackPort)
+			}
+			if profileConfig.RadosGWOIDCAuthTimeout != test.wantAuthTimeout {
+				t.Errorf("GetProfileConfigFromEnv() auth_timeout = %q, want %q", profileConfig.RadosGWOIDCAuthTimeout, test.wantAuthTimeout)
 			}
 			if profileConfig.RadosGWSSLVerify != test.wantSSLVerify {
 				t.Errorf("GetProfileConfigFromEnv() ssl_verify = %v, want %v", profileConfig.RadosGWSSLVerify, test.wantSSLVerify)

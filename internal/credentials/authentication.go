@@ -42,12 +42,14 @@ func authenticate(ctx context.Context, resolvedConfig *resolvedCredentialConfig,
 
 func oidcOptions(resolvedConfig *resolvedCredentialConfig, verboseMode bool) auth.OIDCOptions {
 	return auth.OIDCOptions{
-		ProviderURL: resolvedConfig.sourceConfig.RadosGWOIDCProvider,
-		ClientID:    resolvedConfig.sourceConfig.RadosGWOIDCClientID,
-		Scope:       resolvedConfig.scope,
-		PKCEMethod:  resolvedConfig.sourceConfig.RadosGWOIDCPKCEMethod,
-		SSLVerify:   resolvedConfig.sslVerify,
-		CABundle:    resolvedConfig.caBundle,
-		Verbose:     verboseMode,
+		ProviderURL:  resolvedConfig.sourceConfig.RadosGWOIDCProvider,
+		ClientID:     resolvedConfig.sourceConfig.RadosGWOIDCClientID,
+		Scope:        resolvedConfig.scope,
+		PKCEMethod:   resolvedConfig.sourceConfig.RadosGWOIDCPKCEMethod,
+		SSLVerify:    resolvedConfig.sslVerify,
+		CABundle:     resolvedConfig.caBundle,
+		CallbackPort: resolvedConfig.callbackPort,
+		AuthTimeout:  resolvedConfig.authTimeout,
+		Verbose:      verboseMode,
 	}
 }

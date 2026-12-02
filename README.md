@@ -178,6 +178,8 @@ Environment Variables (when using -e/--env):
   RADOSGW_OIDC_TOKEN_FILE    - Path to file containing an OIDC token (for token auth type)
   RADOSGW_OIDC_SCOPE         - OIDC scope (optional, default: openid, ignored for token auth)
   RADOSGW_OIDC_PKCE_METHOD   - PKCE method: S256|plain (optional, default: S256)
+  RADOSGW_OIDC_CALLBACK_PORT - Browser callback port: 1-65535 (optional, default: 8080/18088)
+  RADOSGW_OIDC_AUTH_TIMEOUT  - Browser auth timeout: 1s-15m or seconds (optional, default: 60s)
   RADOSGW_SSL_VERIFY         - SSL verification: true|false|1|0 (optional, default: true)
   AWS_CA_BUNDLE              - Custom PEM CA certificate bundle path (optional)
 
@@ -361,12 +363,14 @@ role_arn          = arn:aws:iam:::role/examples/KeycloakExample
 role_session_name = device-session
 
 [profile assume-browser]
-source_profile         = base
-endpoint_url           = https://storage.example.com
-radosgw_oidc_client_id = rgw-client-public-browser
-role_arn               = arn:aws:iam:::role/examples/KeycloakExample
-radosgw_oidc_auth_type = browser
-radosgw_oidc_scope     = openid
+source_profile             = base
+endpoint_url               = https://storage.example.com
+radosgw_oidc_client_id     = rgw-client-public-browser
+role_arn                   = arn:aws:iam:::role/examples/KeycloakExample
+radosgw_oidc_auth_type     = browser
+radosgw_oidc_scope         = openid
+radosgw_oidc_callback_port = 8080  # Optional: 1-65535 (default: 8080 with 18088 fallback)
+radosgw_oidc_auth_timeout  = 2m    # Optional: browser login wait timeout, 1s-15m (default: 60s)
 
 [profile full]
 endpoint_url             = https://storage.example.com
@@ -408,6 +412,8 @@ export RADOSGW_OIDC_AUTH_TYPE="device"        # device|browser|token
 export RADOSGW_OIDC_TOKEN_FILE="/path/to/jwt" # Optional: token file for auth_type=token (instead of RADOSGW_OIDC_TOKEN)
 export RADOSGW_OIDC_SCOPE="openid"            # Optional
 export RADOSGW_OIDC_PKCE_METHOD="S256"        # Optional: S256 (default) or plain
+export RADOSGW_OIDC_CALLBACK_PORT="8400"      # Optional: browser callback port (1-65535, default: 8080/18088)
+export RADOSGW_OIDC_AUTH_TIMEOUT="2m"         # Optional: browser auth timeout (1s-15m, default: 60s)
 export RADOSGW_SSL_VERIFY="true"              # Optional
 export AWS_CA_BUNDLE="/path/to/ca-bundle.pem" # Optional: custom PEM CA bundle
 ```

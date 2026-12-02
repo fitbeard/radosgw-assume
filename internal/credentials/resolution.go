@@ -2,6 +2,7 @@ package credentials
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/fitbeard/radosgw-assume/internal/config"
 
@@ -17,6 +18,8 @@ type resolvedCredentialConfig struct {
 	scope           string
 	sslVerify       bool
 	caBundle        string
+	callbackPort    int
+	authTimeout     time.Duration
 }
 
 func resolveCredentialConfig(profileName string, profileConfig *config.ProfileConfig, awsConfig *ini.File, verboseMode bool, dependencies credentialDependencies) (*resolvedCredentialConfig, error) {
@@ -71,6 +74,15 @@ func resolveCredentialConfig(profileName string, profileConfig *config.ProfileCo
 		}
 	}
 
+	callbackPort, err := config.ParseCallbackPort(sourceConfig.RadosGWOIDCCallbackPort)
+	if err != nil {
+		return nil, fmt.Errorf("profile '%s': %w", profileName, err)
+	}
+	authTimeout, err := config.ParseAuthTimeout(sourceConfig.RadosGWOIDCAuthTimeout)
+	if err != nil {
+		return nil, fmt.Errorf("profile '%s': %w", profileName, err)
+	}
+
 	return &resolvedCredentialConfig{
 		sourceConfig:    sourceConfig,
 		roleARN:         profileConfig.RoleArn,
@@ -80,5 +92,7 @@ func resolveCredentialConfig(profileName string, profileConfig *config.ProfileCo
 		scope:           sourceConfig.RadosGWOIDCScope,
 		sslVerify:       sourceConfig.RadosGWSSLVerify.Enabled(),
 		caBundle:        sourceConfig.CABundle,
+		callbackPort:    callbackPort,
+		authTimeout:     authTimeout,
 	}, nil
 }

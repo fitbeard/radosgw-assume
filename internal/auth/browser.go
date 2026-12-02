@@ -26,7 +26,7 @@ type browserFlowDependencies struct {
 
 	generateRandomString func(int) (string, error)
 	generatePKCE         func(string) (string, string, string, error)
-	startCallbackServer  func(string, chan<- browserCallbackResult) (*browserCallbackServer, error)
+	startCallbackServer  func([]int, string, chan<- browserCallbackResult) (*browserCallbackServer, error)
 	openBrowser          func(string) error
 	newHTTPClient        func(bool, string) (*http.Client, error)
 	discoverEndpoints    func(context.Context, *http.Client, string) (oidcEndpoints, error)
@@ -60,10 +60,10 @@ func newBrowserFlowDependencies() browserFlowDependencies {
 		stderr:               os.Stderr,
 		generateRandomString: GenerateRandomString,
 		generatePKCE:         GeneratePKCE,
-		startCallbackServer: func(expectedState string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+		startCallbackServer: func(ports []int, expectedState string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 			return startBrowserCallbackServer(
 				callbackListenHost,
-				[]int{CallbackPort, CallbackFallbackPort},
+				ports,
 				expectedState,
 				results,
 			)
@@ -99,13 +99,13 @@ func authenticateBrowserFlow(ctx context.Context, options OIDCOptions, dependenc
 	}
 
 	callbackResults := make(chan browserCallbackResult, 1)
-	callbackServer, err := dependencies.startCallbackServer(setup.state, callbackResults)
+	callbackServer, err := dependencies.startCallbackServer(callbackPorts(options), setup.state, callbackResults)
 	if err != nil {
-		return "", fmt.Errorf("both callback ports (%d and %d) are in use, please free one of them: %w", CallbackPort, CallbackFallbackPort, err)
+		return "", formatCallbackStartupError(options, err)
 	}
 	defer func() { _ = callbackServer.close() }()
 
-	if callbackServer.port == CallbackFallbackPort && options.Verbose {
+	if options.CallbackPort == 0 && callbackServer.port == CallbackFallbackPort && options.Verbose {
 		_, _ = fmt.Fprintf(dependencies.stderr, "# Port %d is busy, using fallback port %d...\n", CallbackPort, CallbackFallbackPort)
 	}
 
@@ -113,7 +113,7 @@ func authenticateBrowserFlow(ctx context.Context, options OIDCOptions, dependenc
 	authURL := setup.authorizationURL(options, redirectURI)
 
 	presentBrowserAuthorization(authURL, dependencies)
-	callbackResult, err := waitForBrowserCallback(ctx, callbackResults, callbackServer, dependencies)
+	callbackResult, err := waitForBrowserCallback(ctx, resolveAuthTimeout(options.AuthTimeout), callbackResults, callbackServer, dependencies)
 	if err != nil {
 		return "", err
 	}
@@ -195,8 +195,29 @@ func presentBrowserAuthorization(authURL string, dependencies browserFlowDepende
 	printBrowserAuthenticationWait(dependencies.stderr)
 }
 
-func waitForBrowserCallback(ctx context.Context, results <-chan browserCallbackResult, server *browserCallbackServer, dependencies browserFlowDependencies) (browserCallbackResult, error) {
-	timeout := dependencies.newTimer(AuthTimeout)
+func callbackPorts(options OIDCOptions) []int {
+	if options.CallbackPort > 0 {
+		return []int{options.CallbackPort}
+	}
+	return []int{CallbackPort, CallbackFallbackPort}
+}
+
+func formatCallbackStartupError(options OIDCOptions, err error) error {
+	if options.CallbackPort > 0 {
+		return fmt.Errorf("callback port %d is in use, please free it or configure a different radosgw_oidc_callback_port: %w", options.CallbackPort, err)
+	}
+	return fmt.Errorf("both callback ports (%d and %d) are in use, please free one of them: %w", CallbackPort, CallbackFallbackPort, err)
+}
+
+func resolveAuthTimeout(timeout time.Duration) time.Duration {
+	if timeout > 0 {
+		return timeout
+	}
+	return AuthTimeout
+}
+
+func waitForBrowserCallback(ctx context.Context, authTimeout time.Duration, results <-chan browserCallbackResult, server *browserCallbackServer, dependencies browserFlowDependencies) (browserCallbackResult, error) {
+	timeout := dependencies.newTimer(authTimeout)
 	defer timeout.Stop()
 
 	progress := dependencies.newProgress()
@@ -209,7 +230,7 @@ func waitForBrowserCallback(ctx context.Context, results <-chan browserCallbackR
 		return browserCallbackResult{}, fmt.Errorf("callback server failed: %w", err)
 	case <-timeout.Done():
 		progress.StopQuiet()
-		return browserCallbackResult{}, fmt.Errorf("authentication timed out after %v", AuthTimeout)
+		return browserCallbackResult{}, fmt.Errorf("authentication timed out after %v", authTimeout)
 	case <-ctx.Done():
 		progress.StopQuiet()
 		return browserCallbackResult{}, ctx.Err()

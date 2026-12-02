@@ -362,3 +362,51 @@ web_identity_token_file = /var/run/secrets/leaf/token
 		})
 	}
 }
+
+func TestResolveSourceProfileCallbackPortAndAuthTimeout(t *testing.T) {
+	awsConfig, err := ini.Load([]byte(`[profile base]
+endpoint_url = https://base.example.com
+radosgw_oidc_provider = https://oidc.example.com
+radosgw_oidc_client_id = base-client
+radosgw_oidc_auth_type = browser
+radosgw_oidc_callback_port = 9400
+radosgw_oidc_auth_timeout = 3m
+
+[profile inherited]
+source_profile = base
+role_arn = arn:aws:iam::123456789012:role/Inherited
+
+[profile override]
+source_profile = base
+role_arn = arn:aws:iam::123456789012:role/Override
+radosgw_oidc_callback_port = 8400
+radosgw_oidc_auth_timeout = 90s
+`))
+	if err != nil {
+		t.Fatalf("ini.Load() error = %v", err)
+	}
+
+	inherited, err := GetProfileConfig("inherited", awsConfig)
+	if err != nil {
+		t.Fatalf("GetProfileConfig(inherited) error = %v", err)
+	}
+	resolvedInherited, err := ResolveSourceProfile(inherited, awsConfig, false)
+	if err != nil {
+		t.Fatalf("ResolveSourceProfile(inherited) error = %v", err)
+	}
+	if resolvedInherited.RadosGWOIDCCallbackPort != "9400" || resolvedInherited.RadosGWOIDCAuthTimeout != "3m" {
+		t.Errorf("inherited = (port=%q, timeout=%q), want (9400, 3m)", resolvedInherited.RadosGWOIDCCallbackPort, resolvedInherited.RadosGWOIDCAuthTimeout)
+	}
+
+	override, err := GetProfileConfig("override", awsConfig)
+	if err != nil {
+		t.Fatalf("GetProfileConfig(override) error = %v", err)
+	}
+	resolvedOverride, err := ResolveSourceProfile(override, awsConfig, false)
+	if err != nil {
+		t.Fatalf("ResolveSourceProfile(override) error = %v", err)
+	}
+	if resolvedOverride.RadosGWOIDCCallbackPort != "8400" || resolvedOverride.RadosGWOIDCAuthTimeout != "90s" {
+		t.Errorf("override = (port=%q, timeout=%q), want (8400, 90s)", resolvedOverride.RadosGWOIDCCallbackPort, resolvedOverride.RadosGWOIDCAuthTimeout)
+	}
+}

@@ -2,12 +2,20 @@ package config
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
+	"time"
+
+	"github.com/fitbeard/radosgw-assume/pkg/duration"
 )
 
 const (
 	// DefaultOIDCScope is used when an authentication profile omits its scope.
 	DefaultOIDCScope = "openid"
+	// MinAuthTimeout is the shortest allowed browser authentication wait timeout.
+	MinAuthTimeout = time.Second
+	// MaxAuthTimeout is the longest allowed browser authentication wait timeout.
+	MaxAuthTimeout = 15 * time.Minute
 )
 
 // AuthType identifies an OIDC authentication flow.
@@ -126,6 +134,40 @@ func ValidateSessionName(name string) error {
 	return nil
 }
 
+// ParseCallbackPort parses radosgw_oidc_callback_port.
+// Empty returns (0, nil) to indicate default port fallback behavior (8080 -> 18088).
+// "1"-"65535" returns (port, nil) to request a specific port.
+func ParseCallbackPort(value string) (int, error) {
+	if value == "" {
+		return 0, nil
+	}
+	if strings.HasPrefix(value, "+") {
+		return 0, fmt.Errorf("invalid radosgw_oidc_callback_port %q (must be between 1 and 65535)", value)
+	}
+	port, err := strconv.Atoi(value)
+	if err != nil || port < 1 || port > 65535 {
+		return 0, fmt.Errorf("invalid radosgw_oidc_callback_port %q (must be between 1 and 65535)", value)
+	}
+	return port, nil
+}
+
+// ParseAuthTimeout parses radosgw_oidc_auth_timeout.
+// Empty returns (0, nil) to indicate the default authentication timeout.
+// Accepts Go duration strings (e.g. "60s", "2m") or integer seconds (e.g. "120").
+func ParseAuthTimeout(value string) (time.Duration, error) {
+	if value == "" {
+		return 0, nil
+	}
+	parsed, err := duration.Parse(value)
+	if err != nil {
+		return 0, fmt.Errorf("invalid radosgw_oidc_auth_timeout %q (use a duration like '60s', '2m', or seconds like '120')", value)
+	}
+	if parsed < MinAuthTimeout || parsed > MaxAuthTimeout {
+		return 0, fmt.Errorf("invalid radosgw_oidc_auth_timeout %q (must be between %s and %s)", value, MinAuthTimeout, MaxAuthTimeout)
+	}
+	return parsed, nil
+}
+
 // EffectiveTokenFile returns the configured token file path, preferring
 // radosgw_oidc_token_file and falling back to web_identity_token_file.
 func (profileConfig *ProfileConfig) EffectiveTokenFile() string {
@@ -151,6 +193,12 @@ func (profileConfig *ProfileConfig) ValidateValues() error {
 		return err
 	}
 	if err := profileConfig.RadosGWSSLVerify.Validate(); err != nil {
+		return err
+	}
+	if _, err := ParseCallbackPort(profileConfig.RadosGWOIDCCallbackPort); err != nil {
+		return err
+	}
+	if _, err := ParseAuthTimeout(profileConfig.RadosGWOIDCAuthTimeout); err != nil {
 		return err
 	}
 	if profileConfig.RadosGWOIDCTokenFile != "" &&

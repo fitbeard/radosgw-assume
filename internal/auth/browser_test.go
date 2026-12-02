@@ -90,7 +90,7 @@ func TestAuthenticateBrowserFlow(t *testing.T) {
 
 	var stderr bytes.Buffer
 	dependencies := newTestBrowserFlowDependencies(&stderr)
-	dependencies.startCallbackServer = func(expectedState string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+	dependencies.startCallbackServer = func(_ []int, expectedState string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 		return startBrowserCallbackServer(callbackListenHost, []int{0}, expectedState, results)
 	}
 	dependencies.openBrowser = func(authURL string) error {
@@ -133,6 +133,7 @@ func TestAuthenticateBrowserFlow(t *testing.T) {
 		if err != nil {
 			return fmt.Errorf("invoke forged callback: %w", err)
 		}
+		_, _ = io.Copy(io.Discard, forgedResponse.Body)
 		_ = forgedResponse.Body.Close()
 		if forgedResponse.StatusCode != http.StatusBadRequest {
 			return fmt.Errorf("forged callback status = %d, want %d", forgedResponse.StatusCode, http.StatusBadRequest)
@@ -151,7 +152,10 @@ func TestAuthenticateBrowserFlow(t *testing.T) {
 		if err != nil {
 			return fmt.Errorf("invoke callback: %w", err)
 		}
-		defer func() { _ = response.Body.Close() }()
+		defer func() {
+			_, _ = io.Copy(io.Discard, response.Body)
+			_ = response.Body.Close()
+		}()
 		if response.StatusCode != http.StatusOK {
 			return fmt.Errorf("callback status = %d", response.StatusCode)
 		}
@@ -192,7 +196,7 @@ func TestAuthenticateBrowserFlow(t *testing.T) {
 func TestAuthenticateBrowserFlowBrowserFallback(t *testing.T) {
 	var stderr bytes.Buffer
 	dependencies := newTestBrowserFlowDependencies(&stderr)
-	dependencies.startCallbackServer = func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+	dependencies.startCallbackServer = func(_ []int, _ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 		results <- browserCallbackResult{code: testBrowserCode, state: testBrowserState}
 		return newTestBrowserCallbackServer(CallbackFallbackPort), nil
 	}
@@ -266,7 +270,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "callback server startup",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func([]int, string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					return nil, errors.New("listen failed")
 				}
 			},
@@ -275,7 +279,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "callback server runtime",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func([]int, string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					server := newTestBrowserCallbackServer(CallbackPort)
 					serverErrors := make(chan error, 1)
 					serverErrors <- errors.New("serve failed")
@@ -288,7 +292,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "timeout",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func([]int, string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					return newTestBrowserCallbackServer(CallbackPort), nil
 				}
 				dependencies.newTimer = func(time.Duration) browserFlowTimer {
@@ -302,7 +306,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "callback server shutdown",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(_ []int, _ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					results <- browserCallbackResult{code: testBrowserCode, state: testBrowserState}
 					server := newTestBrowserCallbackServer(CallbackPort)
 					server.shutdown = func(context.Context) error { return errors.New("shutdown failed") }
@@ -314,7 +318,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "provider callback error",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(_ []int, _ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					results <- browserCallbackResult{errorCode: "access_denied", errorDescription: "cancelled"}
 					return newTestBrowserCallbackServer(CallbackPort), nil
 				}
@@ -324,7 +328,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "missing authorization code",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(_ []int, _ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					results <- browserCallbackResult{state: testBrowserState}
 					return newTestBrowserCallbackServer(CallbackPort), nil
 				}
@@ -334,7 +338,7 @@ func TestAuthenticateBrowserFlowErrors(t *testing.T) {
 		{
 			name: "state mismatch",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func(_ []int, _ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					results <- browserCallbackResult{code: testBrowserCode, state: "unexpected-state"}
 					return newTestBrowserCallbackServer(CallbackPort), nil
 				}
@@ -381,7 +385,7 @@ func TestAuthenticateBrowserFlowStopsWaitResources(t *testing.T) {
 		{
 			name: "server error",
 			configure: func(dependencies *browserFlowDependencies) {
-				dependencies.startCallbackServer = func(string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
+				dependencies.startCallbackServer = func([]int, string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
 					server := newTestBrowserCallbackServer(CallbackPort)
 					serverErrors := make(chan error, 1)
 					serverErrors <- errors.New("serve failed")
@@ -419,7 +423,7 @@ func TestAuthenticateBrowserFlowCancelsCallbackWait(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	progress := &testBrowserFlowProgress{}
 	dependencies := newTestBrowserFlowDependencies(io.Discard)
-	dependencies.startCallbackServer = func(string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
+	dependencies.startCallbackServer = func([]int, string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
 		return newTestBrowserCallbackServer(CallbackPort), nil
 	}
 	dependencies.openBrowser = func(string) error {
@@ -541,6 +545,103 @@ func TestExchangeBrowserAuthorizationCodeClosesResponseBody(t *testing.T) {
 	}
 }
 
+func TestAuthenticateBrowserFlowCustomPortAndTimeout(t *testing.T) {
+	t.Run("explicit callback port and custom timeout", func(t *testing.T) {
+		var gotPorts []int
+		var gotTimeout time.Duration
+		var gotAuthURL string
+
+		dependencies := newTestBrowserFlowDependencies(io.Discard)
+		dependencies.startCallbackServer = func(ports []int, _ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+			gotPorts = append([]int(nil), ports...)
+			results <- browserCallbackResult{code: testBrowserCode, state: testBrowserState}
+			return newTestBrowserCallbackServer(9400), nil
+		}
+		dependencies.openBrowser = func(authURL string) error {
+			gotAuthURL = authURL
+			return nil
+		}
+		dependencies.newTimer = func(timeout time.Duration) browserFlowTimer {
+			gotTimeout = timeout
+			return &testBrowserFlowTimer{done: make(chan time.Time)}
+		}
+
+		options := testOIDCOptions()
+		options.CallbackPort = 9400
+		options.AuthTimeout = 2*time.Minute + 30*time.Second
+
+		if _, err := authenticateBrowserFlow(t.Context(), options, dependencies); err != nil {
+			t.Fatalf("authenticateBrowserFlow() error = %v", err)
+		}
+		if len(gotPorts) != 1 || gotPorts[0] != 9400 {
+			t.Errorf("startCallbackServer ports = %v, want [9400]", gotPorts)
+		}
+		if gotTimeout != 2*time.Minute+30*time.Second {
+			t.Errorf("newTimer timeout = %v, want 2m30s", gotTimeout)
+		}
+		parsed, err := url.Parse(gotAuthURL)
+		if err != nil {
+			t.Fatalf("url.Parse(%q) error = %v", gotAuthURL, err)
+		}
+		if redirectURI := parsed.Query().Get("redirect_uri"); redirectURI != "http://localhost:9400/callback" {
+			t.Errorf("redirect_uri = %q, want http://localhost:9400/callback", redirectURI)
+		}
+	})
+
+	t.Run("explicit port busy error reports configured port", func(t *testing.T) {
+		dependencies := newTestBrowserFlowDependencies(io.Discard)
+		dependencies.startCallbackServer = func([]int, string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
+			return nil, errors.New("address already in use")
+		}
+		options := testOIDCOptions()
+		options.CallbackPort = 9400
+
+		_, err := authenticateBrowserFlow(t.Context(), options, dependencies)
+		if err == nil || !strings.Contains(err.Error(), "callback port 9400 is in use") {
+			t.Errorf("authenticateBrowserFlow() error = %v, want explicit port error", err)
+		}
+	})
+
+	t.Run("default ports use primary and fallback", func(t *testing.T) {
+		var gotPorts []int
+		dependencies := newTestBrowserFlowDependencies(io.Discard)
+		dependencies.startCallbackServer = func(ports []int, _ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+			gotPorts = append([]int(nil), ports...)
+			results <- browserCallbackResult{code: testBrowserCode, state: testBrowserState}
+			return newTestBrowserCallbackServer(CallbackPort), nil
+		}
+
+		if _, err := authenticateBrowserFlow(t.Context(), testOIDCOptions(), dependencies); err != nil {
+			t.Fatalf("authenticateBrowserFlow() error = %v", err)
+		}
+		if len(gotPorts) != 2 || gotPorts[0] != CallbackPort || gotPorts[1] != CallbackFallbackPort {
+			t.Errorf("startCallbackServer ports = %v, want [%d %d]", gotPorts, CallbackPort, CallbackFallbackPort)
+		}
+	})
+
+	t.Run("custom timeout error reports configured duration", func(t *testing.T) {
+		dependencies := newTestBrowserFlowDependencies(io.Discard)
+		dependencies.startCallbackServer = func([]int, string, chan<- browserCallbackResult) (*browserCallbackServer, error) {
+			return newTestBrowserCallbackServer(CallbackPort), nil
+		}
+		dependencies.newTimer = func(timeout time.Duration) browserFlowTimer {
+			if timeout != 2*time.Minute {
+				t.Errorf("newTimer timeout = %v, want 2m", timeout)
+			}
+			timer := &testBrowserFlowTimer{done: make(chan time.Time, 1)}
+			timer.done <- time.Now()
+			return timer
+		}
+		options := testOIDCOptions()
+		options.AuthTimeout = 2 * time.Minute
+
+		_, err := authenticateBrowserFlow(t.Context(), options, dependencies)
+		if err == nil || !strings.Contains(err.Error(), "authentication timed out after 2m0s") {
+			t.Errorf("authenticateBrowserFlow() error = %v, want 2m0s timeout message", err)
+		}
+	})
+}
+
 func newTestBrowserFlowDependencies(stderr io.Writer) browserFlowDependencies {
 	return browserFlowDependencies{
 		stderr: stderr,
@@ -550,7 +651,7 @@ func newTestBrowserFlowDependencies(stderr io.Writer) browserFlowDependencies {
 		generatePKCE: func(string) (string, string, string, error) {
 			return testBrowserCodeVerifier, testBrowserCodeChallenge, PKCEMethodS256, nil
 		},
-		startCallbackServer: func(_ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
+		startCallbackServer: func(_ []int, _ string, results chan<- browserCallbackResult) (*browserCallbackServer, error) {
 			results <- browserCallbackResult{code: testBrowserCode, state: testBrowserState}
 			return newTestBrowserCallbackServer(CallbackPort), nil
 		},

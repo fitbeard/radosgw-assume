@@ -8,17 +8,19 @@ import (
 // GetProfileConfigFromEnv creates a ProfileConfig from environment variables
 func GetProfileConfigFromEnv() (*ProfileConfig, error) {
 	profileConfig := &ProfileConfig{
-		EndpointURL:           os.Getenv("AWS_ENDPOINT_URL"),
-		RadosGWOIDCProvider:   os.Getenv("RADOSGW_OIDC_PROVIDER"),
-		RadosGWOIDCClientID:   os.Getenv("RADOSGW_OIDC_CLIENT_ID"),
-		RadosGWOIDCAuthType:   AuthType(os.Getenv("RADOSGW_OIDC_AUTH_TYPE")),
-		RadosGWOIDCTokenFile:  os.Getenv("RADOSGW_OIDC_TOKEN_FILE"),
-		RadosGWOIDCScope:      os.Getenv("RADOSGW_OIDC_SCOPE"),
-		RadosGWOIDCPKCEMethod: PKCEMethod(os.Getenv("RADOSGW_OIDC_PKCE_METHOD")),
-		RadosGWSSLVerify:      SSLVerification(os.Getenv("RADOSGW_SSL_VERIFY")),
-		CABundle:              os.Getenv("AWS_CA_BUNDLE"),
-		RoleArn:               os.Getenv("RADOSGW_ROLE_ARN"),
-		RoleSessionName:       os.Getenv("RADOSGW_ROLE_SESSION_NAME"),
+		EndpointURL:             os.Getenv("AWS_ENDPOINT_URL"),
+		RadosGWOIDCProvider:     os.Getenv("RADOSGW_OIDC_PROVIDER"),
+		RadosGWOIDCClientID:     os.Getenv("RADOSGW_OIDC_CLIENT_ID"),
+		RadosGWOIDCAuthType:     AuthType(os.Getenv("RADOSGW_OIDC_AUTH_TYPE")),
+		RadosGWOIDCTokenFile:    os.Getenv("RADOSGW_OIDC_TOKEN_FILE"),
+		RadosGWOIDCScope:        os.Getenv("RADOSGW_OIDC_SCOPE"),
+		RadosGWOIDCPKCEMethod:   PKCEMethod(os.Getenv("RADOSGW_OIDC_PKCE_METHOD")),
+		RadosGWOIDCCallbackPort: os.Getenv("RADOSGW_OIDC_CALLBACK_PORT"),
+		RadosGWOIDCAuthTimeout:  os.Getenv("RADOSGW_OIDC_AUTH_TIMEOUT"),
+		RadosGWSSLVerify:        SSLVerification(os.Getenv("RADOSGW_SSL_VERIFY")),
+		CABundle:                os.Getenv("AWS_CA_BUNDLE"),
+		RoleArn:                 os.Getenv("RADOSGW_ROLE_ARN"),
+		RoleSessionName:         os.Getenv("RADOSGW_ROLE_SESSION_NAME"),
 	}
 	normalizedConfig, err := profileConfig.Normalize()
 	if err != nil {

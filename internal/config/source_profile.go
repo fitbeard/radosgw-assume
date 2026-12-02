@@ -103,6 +103,12 @@ func mergeProfileConfigs(sourceConfig, profileConfig *ProfileConfig) *ProfileCon
 	if profileConfig.RadosGWOIDCPKCEMethod != "" {
 		mergedConfig.RadosGWOIDCPKCEMethod = profileConfig.RadosGWOIDCPKCEMethod
 	}
+	if profileConfig.RadosGWOIDCCallbackPort != "" {
+		mergedConfig.RadosGWOIDCCallbackPort = profileConfig.RadosGWOIDCCallbackPort
+	}
+	if profileConfig.RadosGWOIDCAuthTimeout != "" {
+		mergedConfig.RadosGWOIDCAuthTimeout = profileConfig.RadosGWOIDCAuthTimeout
+	}
 	if profileConfig.RadosGWSSLVerify != "" {
 		mergedConfig.RadosGWSSLVerify = profileConfig.RadosGWSSLVerify
 	}

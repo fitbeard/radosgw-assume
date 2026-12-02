@@ -1,7 +1,9 @@
 package auth
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -309,4 +311,41 @@ func TestBrowserCallbackHandler(t *testing.T) {
 			t.Errorf("result code = %q, want first", result.code)
 		}
 	})
+}
+
+func TestStartBrowserCallbackServerShutdownWithSpeculativeConnection(t *testing.T) {
+	results := make(chan browserCallbackResult, 1)
+	server, err := startBrowserCallbackServer("127.0.0.1", []int{0}, "expected-state", results)
+	if err != nil {
+		t.Fatalf("startBrowserCallbackServer() error = %v", err)
+	}
+	t.Cleanup(func() { _ = server.close() })
+
+	// Simulate a browser speculative preconnect or idle HTTP transport socket
+	// that completes TCP handshake (StateNew) without sending any HTTP bytes.
+	speculativeConn, err := net.DialTimeout("tcp4", fmt.Sprintf("127.0.0.1:%d", server.port), time.Second)
+	if err != nil {
+		t.Fatalf("dial speculative connection: %v", err)
+	}
+	t.Cleanup(func() { _ = speculativeConn.Close() })
+
+	callbackURL := fmt.Sprintf("http://127.0.0.1:%d/callback?code=test-code&state=expected-state", server.port)
+	response, err := http.Get(callbackURL) //nolint:gosec // Test exercises local loopback callback server.
+	if err != nil {
+		t.Fatalf("GET %s error = %v", callbackURL, err)
+	}
+	_, _ = io.Copy(io.Discard, response.Body)
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want %d", response.StatusCode, http.StatusOK)
+	}
+	if !response.Close {
+		t.Errorf("response.Close = false, want keep-alives disabled on callback server")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	if err := server.shutdown(shutdownCtx); err != nil {
+		t.Fatalf("server.shutdown() with speculative StateNew connection failed: %v", err)
+	}
 }

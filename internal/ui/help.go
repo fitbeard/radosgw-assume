@@ -78,6 +78,8 @@ func FprintUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_TOKEN_FILE    - Path to file containing an OIDC token (for token auth type)")
 	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_SCOPE         - OIDC scope (optional, default: openid, ignored for token auth)")
 	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_PKCE_METHOD   - PKCE method: S256|plain (optional, default: S256)")
+	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_CALLBACK_PORT - Browser callback port: 1-65535 (optional, default: 8080/18088)")
+	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_AUTH_TIMEOUT  - Browser auth timeout: 1s-15m or seconds (optional, default: 60s)")
 	_, _ = fmt.Fprintln(w, "  RADOSGW_SSL_VERIFY         - SSL verification: true|false|1|0 (optional, default: true)")
 	_, _ = fmt.Fprintln(w, "  AWS_CA_BUNDLE              - Custom PEM CA certificate bundle path (optional)")
 	_, _ = fmt.Fprintln(w)
