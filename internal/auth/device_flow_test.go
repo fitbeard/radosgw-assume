@@ -57,6 +57,37 @@ func TestAuthenticateDeviceFlowPolling(t *testing.T) {
 			t.Errorf("stderr does not contain %q:\n%s", want, stderr.String())
 		}
 	}
+	if strings.Contains(stderr.String(), "Or scan this QR code:") {
+		t.Errorf("stderr should not include QR code by default:\n%s", stderr.String())
+	}
+}
+
+func TestAuthenticateDeviceFlowOptInQRCode(t *testing.T) {
+	t.Setenv("NO_COLOR", "1")
+	client := newDeviceFlowHTTPClient(
+		testDeviceHTTPResponse{status: http.StatusOK, body: validDeviceResponse},
+		testDeviceHTTPResponse{status: http.StatusOK, body: `{"access_token":"test-access-token"}`},
+	)
+	var stderr bytes.Buffer
+	dependencies, _, _ := newTestDeviceFlowDependencies(&stderr, client)
+	options := testOIDCOptions()
+	options.DeviceQR = true
+
+	token, err := authenticateDeviceFlow(t.Context(), options, dependencies)
+	if err != nil {
+		t.Fatalf("authenticateDeviceFlow() error = %v", err)
+	}
+	if token != "test-access-token" {
+		t.Errorf("token = %q, want test-access-token", token)
+	}
+	for _, want := range []string{
+		"#    OR use this direct link: https://oidc.example.com/device?user_code=TEST-CODE",
+		"# 📱 Or scan this QR code:",
+	} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("stderr does not contain %q:\n%s", want, stderr.String())
+		}
+	}
 }
 
 func TestAuthenticateDeviceFlowUsesDefaultPollingInterval(t *testing.T) {

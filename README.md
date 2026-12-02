@@ -132,6 +132,7 @@ Options:
   -s, --session NAME        Session name (default: radosgw-assume-TIMESTAMP)
                             Only alphanumeric characters and dashes allowed
       --show-credentials    Allow credential exports to be printed to a terminal
+      --qr                  Display a QR code during device authentication
       --no-prompt           Keep the original prompt in an authenticated shell
       --no-cache            Bypass the credential-process cache
 
@@ -180,6 +181,7 @@ Environment Variables (when using -e/--env):
   RADOSGW_OIDC_PKCE_METHOD   - PKCE method: S256|plain (optional, default: S256)
   RADOSGW_OIDC_CALLBACK_PORT - Browser callback port: 1-65535 (optional, default: 8080/18088)
   RADOSGW_OIDC_AUTH_TIMEOUT  - Browser auth timeout: 1s-15m or seconds (optional, default: 60s)
+  RADOSGW_OIDC_DEVICE_QR     - Display QR code in device flow: true|false|1|0 (optional, default: false)
   RADOSGW_SSL_VERIFY         - SSL verification: true|false|1|0 (optional, default: true)
   AWS_CA_BUNDLE              - Custom PEM CA certificate bundle path (optional)
 
@@ -357,10 +359,11 @@ radosgw_oidc_pkce_method = S256
 radosgw_ssl_verify       = false
 
 [profile assume-device]
-source_profile    = base
-endpoint_url      = https://storage.example.com
-role_arn          = arn:aws:iam:::role/examples/KeycloakExample
-role_session_name = device-session
+source_profile         = base
+endpoint_url           = https://storage.example.com
+role_arn               = arn:aws:iam:::role/examples/KeycloakExample
+role_session_name      = device-session
+radosgw_oidc_device_qr = false  # Optional: set true (or pass --qr) to also display a scannable QR code
 
 [profile assume-browser]
 source_profile             = base
@@ -414,6 +417,7 @@ export RADOSGW_OIDC_SCOPE="openid"            # Optional
 export RADOSGW_OIDC_PKCE_METHOD="S256"        # Optional: S256 (default) or plain
 export RADOSGW_OIDC_CALLBACK_PORT="8400"      # Optional: browser callback port (1-65535, default: 8080/18088)
 export RADOSGW_OIDC_AUTH_TIMEOUT="2m"         # Optional: browser auth timeout (1s-15m, default: 60s)
+export RADOSGW_OIDC_DEVICE_QR="false"         # Optional: display QR code in device flow (true|false|1|0)
 export RADOSGW_SSL_VERIFY="true"              # Optional
 export AWS_CA_BUNDLE="/path/to/ca-bundle.pem" # Optional: custom PEM CA bundle
 ```

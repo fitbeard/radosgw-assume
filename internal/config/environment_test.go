@@ -17,6 +17,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 		wantPKCEMethod   PKCEMethod
 		wantCallbackPort string
 		wantAuthTimeout  string
+		wantDeviceQR     DeviceQR
 		wantSSLVerify    SSLVerification
 		wantCABundle     string
 		wantRoleARN      string
@@ -59,6 +60,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 				"RADOSGW_OIDC_PKCE_METHOD":   "plain",
 				"RADOSGW_OIDC_CALLBACK_PORT": "8400",
 				"RADOSGW_OIDC_AUTH_TIMEOUT":  "2m",
+				"RADOSGW_OIDC_DEVICE_QR":     "true",
 				"RADOSGW_SSL_VERIFY":         "false",
 				"AWS_CA_BUNDLE":              "/etc/ssl/custom-ca.pem",
 				"RADOSGW_ROLE_ARN":           "arn:aws:iam::123456789012:role/TestRole",
@@ -70,6 +72,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			wantPKCEMethod:   PKCEMethodPlain,
 			wantCallbackPort: "8400",
 			wantAuthTimeout:  "2m",
+			wantDeviceQR:     DeviceQRTrue,
 			wantSSLVerify:    SSLVerificationFalse,
 			wantCABundle:     "/etc/ssl/custom-ca.pem",
 			wantRoleARN:      "arn:aws:iam::123456789012:role/TestRole",
@@ -209,6 +212,17 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			wantErrContain: "radosgw_oidc_auth_timeout",
 		},
 		{
+			name: "invalid device QR",
+			envVars: map[string]string{
+				"AWS_ENDPOINT_URL":       "https://test.example.com",
+				"RADOSGW_OIDC_PROVIDER":  "https://oidc.example.com",
+				"RADOSGW_OIDC_CLIENT_ID": "test-client",
+				"RADOSGW_OIDC_DEVICE_QR": "yes",
+			},
+			wantErr:        true,
+			wantErrContain: "radosgw_oidc_device_qr",
+		},
+		{
 			name: "invalid role session name",
 			envVars: map[string]string{
 				"AWS_ENDPOINT_URL":          "https://test.example.com",
@@ -234,6 +248,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 				"RADOSGW_OIDC_PKCE_METHOD",
 				"RADOSGW_OIDC_CALLBACK_PORT",
 				"RADOSGW_OIDC_AUTH_TIMEOUT",
+				"RADOSGW_OIDC_DEVICE_QR",
 				"RADOSGW_SSL_VERIFY",
 				"AWS_CA_BUNDLE",
 				"RADOSGW_ROLE_ARN",
@@ -282,6 +297,9 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			}
 			if profileConfig.RadosGWOIDCAuthTimeout != test.wantAuthTimeout {
 				t.Errorf("GetProfileConfigFromEnv() auth_timeout = %q, want %q", profileConfig.RadosGWOIDCAuthTimeout, test.wantAuthTimeout)
+			}
+			if profileConfig.RadosGWOIDCDeviceQR != test.wantDeviceQR {
+				t.Errorf("GetProfileConfigFromEnv() device_qr = %q, want %q", profileConfig.RadosGWOIDCDeviceQR, test.wantDeviceQR)
 			}
 			if profileConfig.RadosGWSSLVerify != test.wantSSLVerify {
 				t.Errorf("GetProfileConfigFromEnv() ssl_verify = %v, want %v", profileConfig.RadosGWSSLVerify, test.wantSSLVerify)

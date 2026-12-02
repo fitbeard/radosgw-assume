@@ -18,5 +18,6 @@ type OIDCOptions struct {
 	CABundle     string
 	CallbackPort int
 	AuthTimeout  time.Duration
+	DeviceQR     bool
 	Verbose      bool
 }

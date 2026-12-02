@@ -19,11 +19,12 @@ func TestParseCLIArguments(t *testing.T) {
 		},
 		{
 			name: "all run options",
-			args: []string{"--profile", "profile", "--config", "/tmp/aws-config", "--verbose", "--duration", "2h", "--session", "test-session"},
+			args: []string{"--profile", "profile", "--config", "/tmp/aws-config", "--verbose", "--qr", "--duration", "2h", "--session", "test-session"},
 			want: cliOptions{
 				profileName:     "profile",
 				configFile:      "/tmp/aws-config",
 				verbose:         true,
+				deviceQR:        true,
 				sessionDuration: 2 * time.Hour,
 				sessionName:     "test-session",
 			},
@@ -227,6 +228,7 @@ func TestParseCLIArgumentsErrors(t *testing.T) {
 		wantMessage string
 	}{
 		{name: "duration value missing", args: []string{"--duration"}, wantMessage: "duration flag requires a value\nUsage: custom-name -d 1h [-p PROFILE]"},
+		{name: "qr flag rejects inline value", args: []string{"--qr=true"}, wantMessage: "flag '--qr' does not accept a value"},
 		{name: "duration malformed", args: []string{"--duration", "tomorrow"}, wantMessage: "invalid duration 'tomorrow'"},
 		{name: "duration too short", args: []string{"--duration", "1m"}, wantMessage: "duration cannot be less than 15 minutes"},
 		{name: "session value missing", args: []string{"--session"}, wantMessage: "session name flag requires a value\nUsage: custom-name -s my-session [-p PROFILE]"},

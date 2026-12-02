@@ -109,6 +109,9 @@ func mergeProfileConfigs(sourceConfig, profileConfig *ProfileConfig) *ProfileCon
 	if profileConfig.RadosGWOIDCAuthTimeout != "" {
 		mergedConfig.RadosGWOIDCAuthTimeout = profileConfig.RadosGWOIDCAuthTimeout
 	}
+	if profileConfig.RadosGWOIDCDeviceQR != "" {
+		mergedConfig.RadosGWOIDCDeviceQR = profileConfig.RadosGWOIDCDeviceQR
+	}
 	if profileConfig.RadosGWSSLVerify != "" {
 		mergedConfig.RadosGWSSLVerify = profileConfig.RadosGWSSLVerify
 	}

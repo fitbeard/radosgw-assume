@@ -111,6 +111,44 @@ func (verification SSLVerification) Validate() error {
 	}
 }
 
+// DeviceQR stores whether device authentication prints an opt-in QR code.
+type DeviceQR string
+
+const (
+	// DeviceQRTrue enables QR code display during device authentication.
+	DeviceQRTrue DeviceQR = "true"
+	// DeviceQRFalse disables QR code display during device authentication.
+	DeviceQRFalse DeviceQR = "false"
+	// DeviceQROne is the numeric alias for enabled QR code display.
+	DeviceQROne DeviceQR = "1"
+	// DeviceQRZero is the numeric alias for disabled QR code display.
+	DeviceQRZero DeviceQR = "0"
+)
+
+// Enabled reports whether device flow QR code display is explicitly enabled.
+// Unset values default to false so clickable URLs remain the default UX.
+func (qr DeviceQR) Enabled() bool {
+	return qr == DeviceQRTrue || qr == DeviceQROne
+}
+
+// Validate reports whether the device QR setting is empty or one of the
+// documented boolean representations.
+func (qr DeviceQR) Validate() error {
+	switch qr {
+	case "", DeviceQRTrue, DeviceQRFalse, DeviceQROne, DeviceQRZero:
+		return nil
+	default:
+		return fmt.Errorf(
+			"invalid radosgw_oidc_device_qr %q (supported: %s, %s, %s, %s)",
+			qr,
+			DeviceQRTrue,
+			DeviceQRFalse,
+			DeviceQROne,
+			DeviceQRZero,
+		)
+	}
+}
+
 // ValidateSessionName validates that a role session name contains only
 // alphanumeric characters and dashes, and does not start or end with a dash.
 func ValidateSessionName(name string) error {
@@ -193,6 +231,9 @@ func (profileConfig *ProfileConfig) ValidateValues() error {
 		return err
 	}
 	if err := profileConfig.RadosGWSSLVerify.Validate(); err != nil {
+		return err
+	}
+	if err := profileConfig.RadosGWOIDCDeviceQR.Validate(); err != nil {
 		return err
 	}
 	if _, err := ParseCallbackPort(profileConfig.RadosGWOIDCCallbackPort); err != nil {

@@ -410,3 +410,48 @@ radosgw_oidc_auth_timeout = 90s
 		t.Errorf("override = (port=%q, timeout=%q), want (8400, 90s)", resolvedOverride.RadosGWOIDCCallbackPort, resolvedOverride.RadosGWOIDCAuthTimeout)
 	}
 }
+
+func TestResolveSourceProfileDeviceQR(t *testing.T) {
+	awsConfig, err := ini.Load([]byte(`[profile base]
+endpoint_url = https://base.example.com
+radosgw_oidc_provider = https://oidc.example.com
+radosgw_oidc_client_id = base-client
+radosgw_oidc_device_qr = true
+
+[profile inherited]
+source_profile = base
+role_arn = arn:aws:iam::123456789012:role/Inherited
+
+[profile disabled]
+source_profile = base
+role_arn = arn:aws:iam::123456789012:role/Disabled
+radosgw_oidc_device_qr = false
+`))
+	if err != nil {
+		t.Fatalf("ini.Load() error = %v", err)
+	}
+
+	inherited, err := GetProfileConfig("inherited", awsConfig)
+	if err != nil {
+		t.Fatalf("GetProfileConfig(inherited) error = %v", err)
+	}
+	resolvedInherited, err := ResolveSourceProfile(inherited, awsConfig, false)
+	if err != nil {
+		t.Fatalf("ResolveSourceProfile(inherited) error = %v", err)
+	}
+	if !resolvedInherited.RadosGWOIDCDeviceQR.Enabled() {
+		t.Errorf("inherited device QR = %q, want enabled", resolvedInherited.RadosGWOIDCDeviceQR)
+	}
+
+	disabled, err := GetProfileConfig("disabled", awsConfig)
+	if err != nil {
+		t.Fatalf("GetProfileConfig(disabled) error = %v", err)
+	}
+	resolvedDisabled, err := ResolveSourceProfile(disabled, awsConfig, false)
+	if err != nil {
+		t.Fatalf("ResolveSourceProfile(disabled) error = %v", err)
+	}
+	if resolvedDisabled.RadosGWOIDCDeviceQR.Enabled() {
+		t.Errorf("disabled device QR = %q, want disabled", resolvedDisabled.RadosGWOIDCDeviceQR)
+	}
+}

@@ -43,7 +43,7 @@ func authenticateDeviceFlow(ctx context.Context, options OIDCOptions, dependenci
 	}
 	deviceLifetime := time.Duration(deviceResponse.ExpiresIn) * time.Second
 
-	printDeviceAuthenticationInstructions(dependencies.stderr, deviceResponse)
+	printDeviceAuthenticationInstructions(dependencies.stderr, deviceResponse, options.DeviceQR)
 
 	tokenData := url.Values{}
 	tokenData.Set("grant_type", "urn:ietf:params:oauth:grant-type:device_code")

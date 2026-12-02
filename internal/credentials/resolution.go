@@ -20,6 +20,7 @@ type resolvedCredentialConfig struct {
 	caBundle        string
 	callbackPort    int
 	authTimeout     time.Duration
+	deviceQR        bool
 }
 
 func resolveCredentialConfig(profileName string, profileConfig *config.ProfileConfig, awsConfig *ini.File, verboseMode bool, dependencies credentialDependencies) (*resolvedCredentialConfig, error) {
@@ -94,5 +95,6 @@ func resolveCredentialConfig(profileName string, profileConfig *config.ProfileCo
 		caBundle:        sourceConfig.CABundle,
 		callbackPort:    callbackPort,
 		authTimeout:     authTimeout,
+		deviceQR:        sourceConfig.RadosGWOIDCDeviceQR.Enabled(),
 	}, nil
 }
