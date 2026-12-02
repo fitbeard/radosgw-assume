@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/fitbeard/radosgw-assume/internal/httpclient"
+	"github.com/fitbeard/radosgw-assume/internal/version"
 )
 
 const (
@@ -37,6 +38,7 @@ func NewHTTPClientWithCABundle(sslVerify bool, caBundle string) (*http.Client, e
 	return httpclient.NewWithOptions(httpclient.Options{
 		VerifyTLS:      sslVerify,
 		CABundlePath:   caBundle,
+		UserAgent:      version.GetUserAgent(),
 		RequestTimeout: OIDCRequestTimeout,
 	})
 }

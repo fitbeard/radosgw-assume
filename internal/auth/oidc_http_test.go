@@ -2,8 +2,11 @@ package auth
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/fitbeard/radosgw-assume/internal/version"
 )
 
 func TestNewHTTPClient(t *testing.T) {
@@ -17,6 +20,29 @@ func TestNewHTTPClient(t *testing.T) {
 	}
 	if transport.TLSClientConfig == nil || !transport.TLSClientConfig.InsecureSkipVerify {
 		t.Fatal("NewHTTPClient did not disable TLS verification")
+	}
+}
+
+func TestNewHTTPClientWithCABundleSetsUserAgent(t *testing.T) {
+	var receivedUserAgent string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		receivedUserAgent = r.UserAgent()
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	client, err := NewHTTPClientWithCABundle(true, "")
+	if err != nil {
+		t.Fatalf("NewHTTPClientWithCABundle() error = %v", err)
+	}
+	response, err := client.Get(server.URL)
+	if err != nil {
+		t.Fatalf("GET error = %v", err)
+	}
+	_ = response.Body.Close()
+
+	if receivedUserAgent != version.GetUserAgent() {
+		t.Errorf("User-Agent = %q, want %q", receivedUserAgent, version.GetUserAgent())
 	}
 }
 

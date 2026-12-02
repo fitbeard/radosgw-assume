@@ -9,6 +9,7 @@ import (
 
 	"github.com/fitbeard/radosgw-assume/internal/config"
 	"github.com/fitbeard/radosgw-assume/internal/httpclient"
+	"github.com/fitbeard/radosgw-assume/internal/version"
 )
 
 // STSRequestTimeout bounds the complete role-assumption operation, including retries.
@@ -23,6 +24,7 @@ func assumeRoleWithWebIdentity(ctx context.Context, options AssumeRoleOptions, r
 	httpClient, err := httpclient.NewWithOptions(httpclient.Options{
 		VerifyTLS:      options.SSLVerify,
 		CABundlePath:   options.CABundle,
+		UserAgent:      version.GetUserAgent(),
 		RequestTimeout: requestTimeout,
 	})
 	if err != nil {

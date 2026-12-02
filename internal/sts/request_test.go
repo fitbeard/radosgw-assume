@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/fitbeard/radosgw-assume/internal/version"
 )
 
 func TestAssumeRoleWithWebIdentity(t *testing.T) {
@@ -27,6 +29,9 @@ func TestAssumeRoleWithWebIdentity(t *testing.T) {
 		}
 		if got := r.Form.Get("DurationSeconds"); got != "3600" {
 			t.Errorf("DurationSeconds = %q, want 3600", got)
+		}
+		if got := r.UserAgent(); !strings.Contains(got, version.GetUserAgent()) {
+			t.Errorf("User-Agent = %q, want it to contain %q", got, version.GetUserAgent())
 		}
 
 		w.Header().Set("Content-Type", "text/xml")
