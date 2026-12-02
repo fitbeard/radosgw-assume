@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/fitbeard/radosgw-assume/internal/config"
 	"github.com/fitbeard/radosgw-assume/internal/credentialcache"
 	"github.com/fitbeard/radosgw-assume/internal/credentials"
 	"github.com/fitbeard/radosgw-assume/internal/ui"
 	"github.com/fitbeard/radosgw-assume/internal/version"
+	"github.com/fitbeard/radosgw-assume/pkg/duration"
 
 	"gopkg.in/ini.v1"
 )
@@ -38,12 +40,22 @@ func (r *cliRunner) runStandaloneAction(options cliOptions) (int, bool) {
 		fprintCacheStatus(r.stdout, summary)
 		return 0, true
 	case actionCacheClear:
-		result, err := r.clearCache()
+		var result credentialcache.ClearResult
+		var err error
+		if options.profileName != "" {
+			result, err = r.clearCacheProfile(options.profileName)
+		} else {
+			result, err = r.clearCache()
+		}
 		if err != nil {
 			_, _ = fmt.Fprintf(r.stderr, "Error clearing credential cache: %v\n", err)
 			return 1, true
 		}
-		_, _ = fmt.Fprintf(r.stdout, "Cleared %d credential cache entries from %s\n", result.Removed, result.Directory)
+		if options.profileName != "" {
+			_, _ = fmt.Fprintf(r.stdout, "Cleared %d credential cache entries for profile '%s' from %s\n", result.Removed, options.profileName, result.Directory)
+		} else {
+			_, _ = fmt.Fprintf(r.stdout, "Cleared %d credential cache entries from %s\n", result.Removed, result.Directory)
+		}
 		return 0, true
 	default:
 		return 0, false
@@ -230,5 +242,31 @@ func fprintCacheStatus(w io.Writer, summary credentialcache.Summary) {
 		_, _ = fmt.Fprintf(w, "  Valid: %d\n", summary.Valid)
 		_, _ = fmt.Fprintf(w, "  Expired: %d\n", summary.Expired)
 		_, _ = fmt.Fprintf(w, "  Invalid: %d\n", summary.Invalid)
+	}
+	if len(summary.Entries) > 0 {
+		_, _ = fmt.Fprintln(w, "Cached profiles:")
+		for _, entry := range summary.Entries {
+			profileName := entry.ProfileName
+			if profileName == "" {
+				profileName = "(unknown)"
+			}
+			expiration := entry.Expiration.UTC().Format(time.RFC3339)
+			var status string
+			if entry.Expired {
+				status = fmt.Sprintf("expired (at %s)", expiration)
+			} else {
+				remaining := entry.Remaining.Truncate(time.Second)
+				if remaining <= 0 {
+					status = fmt.Sprintf("valid (expires in <1s, %s)", expiration)
+				} else {
+					status = fmt.Sprintf("valid (expires in %s, %s)", duration.Format(remaining), expiration)
+				}
+			}
+			if entry.EndpointURL != "" {
+				_, _ = fmt.Fprintf(w, "  %s: %s [%s]\n", profileName, status, entry.EndpointURL)
+			} else {
+				_, _ = fmt.Fprintf(w, "  %s: %s\n", profileName, status)
+			}
+		}
 	}
 }

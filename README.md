@@ -141,7 +141,7 @@ Commands:
   shell                     Start an interactive shell with temporary credentials
   credential-process        Emit AWS process credential provider JSON
   cache status              Show a non-secret credential cache summary
-  cache clear               Remove cached temporary credentials
+  cache clear [-p PROFILE]  Remove cached temporary credentials (all or one profile)
   version                   Show version information
 
 Examples:
@@ -162,6 +162,7 @@ Examples:
   radosgw-assume credential-process -d 12h -p myprofile  # Request and cache a 12-hour session
   radosgw-assume cache status                            # Inspect cache without exposing credentials
   radosgw-assume cache clear                             # Remove all cached credentials
+  radosgw-assume cache clear -p myprofile                # Remove cached credentials for one profile
   eval "$(radosgw-assume --verbose)"                     # Export with detailed diagnostics
 
 Security:
@@ -254,14 +255,15 @@ Temporary STS credentials are cached by default in the operating system's user c
 
 The cache is stored in `~/Library/Caches/radosgw-assume/credentials-v1` on macOS. On Linux it is stored in `$XDG_CACHE_HOME/radosgw-assume/credentials-v1`, or `~/.cache/radosgw-assume/credentials-v1` when `XDG_CACHE_HOME` is unset. The hashed `.json` files contain live temporary credentials and must not be displayed, shared, or committed.
 
-Inspect the cache without displaying profile names, keys, or credentials, or clear all cached temporary credentials:
+Inspect the cache (without exposing keys or credentials) or clear cached temporary credentials for all profiles or a single profile:
 
 ```bash
 radosgw-assume cache status
 radosgw-assume cache clear
+radosgw-assume cache clear -p assume-device
 ```
 
-Clearing the cache forces the next `credential-process` request to authenticate again. Expired, malformed, and incomplete entries are removed automatically whenever the credential cache is used. Cache inspection is read-only and reports only entry counts and the cache directory.
+Clearing the cache forces the next `credential-process` request to authenticate again. Expired, malformed, and incomplete entries are removed automatically whenever the credential cache is used. Cache inspection is read-only and reports entry counts, the cache directory, and non-secret profile expiration metadata (profile name, remaining TTL, and endpoint URL).
 
 Configure a separate AWS consumer profile. Do not add `credential_process` to the RadosGW authentication profile itself: its `role_arn` and `source_profile` keys have different meanings to AWS tooling.
 
