@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/fitbeard/radosgw-assume/internal/config"
 	"github.com/fitbeard/radosgw-assume/internal/httpclient"
 	"github.com/fitbeard/radosgw-assume/internal/version"
 )
@@ -64,15 +65,24 @@ func decodeOIDCTokenResponse(operation string, statusCode int, body []byte, prov
 	return tokenResponse, nil
 }
 
-func accessTokenFromOIDCResponse(tokenResponse TokenResponse, providerURL string) (string, error) {
+func tokenFromOIDCResponse(tokenResponse TokenResponse, tokenType config.TokenType, providerURL string) (string, error) {
 	if tokenResponse.Error != "" {
 		return "", FormatOIDCError(tokenResponse.Error, tokenResponse.ErrorDesc, providerURL)
 	}
-	if tokenResponse.AccessToken == "" {
-		return "", fmt.Errorf("no access token received")
+	switch tokenType {
+	case "", config.TokenTypeAccess:
+		if tokenResponse.AccessToken == "" {
+			return "", fmt.Errorf("no access token received")
+		}
+		return tokenResponse.AccessToken, nil
+	case config.TokenTypeID:
+		if tokenResponse.IDToken == "" {
+			return "", fmt.Errorf("no id_token received (ensure 'openid' is included in radosgw_oidc_scope and the provider issues ID tokens for this client)")
+		}
+		return tokenResponse.IDToken, nil
+	default:
+		return "", fmt.Errorf("unsupported token type: %s (supported: %s, %s)", tokenType, config.TokenTypeAccess, config.TokenTypeID)
 	}
-
-	return tokenResponse.AccessToken, nil
 }
 
 func readOIDCResponseAndClose(response *http.Response) ([]byte, error) {

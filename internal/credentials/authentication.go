@@ -46,6 +46,7 @@ func oidcOptions(resolvedConfig *resolvedCredentialConfig, verboseMode bool) aut
 		ClientID:     resolvedConfig.sourceConfig.RadosGWOIDCClientID,
 		Scope:        resolvedConfig.scope,
 		PKCEMethod:   resolvedConfig.sourceConfig.RadosGWOIDCPKCEMethod,
+		TokenType:    resolvedConfig.sourceConfig.RadosGWOIDCTokenType,
 		SSLVerify:    resolvedConfig.sslVerify,
 		CABundle:     resolvedConfig.caBundle,
 		CallbackPort: resolvedConfig.callbackPort,

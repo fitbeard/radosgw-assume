@@ -75,6 +75,7 @@ func FprintUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "  RADOSGW_ROLE_ARN           - Role ARN to assume (required)")
 	_, _ = fmt.Fprintln(w, "  RADOSGW_ROLE_SESSION_NAME  - Role session name (optional, default: radosgw-assume-TIMESTAMP)")
 	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_AUTH_TYPE     - Auth type: device|browser|token (optional, default: device)")
+	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_TOKEN_TYPE    - OIDC token exchanged with STS: access_token|id_token (optional, default: access_token)")
 	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_TOKEN         - Pre-existing OIDC token (for token auth type)")
 	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_TOKEN_FILE    - Path to file containing an OIDC token (for token auth type)")
 	_, _ = fmt.Fprintln(w, "  RADOSGW_OIDC_SCOPE         - OIDC scope (optional, default: openid, ignored for token auth)")

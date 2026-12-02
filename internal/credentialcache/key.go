@@ -19,6 +19,7 @@ type cacheKeyInput struct {
 	OIDCProvider      string                 `json:"oidc_provider"`
 	OIDCClientID      string                 `json:"oidc_client_id"`
 	OIDCAuthType      config.AuthType        `json:"oidc_auth_type"`
+	OIDCTokenType     config.TokenType       `json:"oidc_token_type,omitempty"`
 	OIDCScope         string                 `json:"oidc_scope"`
 	OIDCPKCEMethod    config.PKCEMethod      `json:"oidc_pkce_method"`
 	SSLVerify         config.SSLVerification `json:"ssl_verify"`
@@ -42,6 +43,13 @@ func Key(profileName string, profileConfig *config.ProfileConfig, sessionDuratio
 		tokenIdentity = hex.EncodeToString(tokenHash[:])
 	}
 
+	tokenType := config.TokenType("")
+	if normalizedConfig.RadosGWOIDCAuthType != config.AuthTypeToken &&
+		normalizedConfig.RadosGWOIDCTokenType != "" &&
+		normalizedConfig.RadosGWOIDCTokenType != config.TokenTypeAccess {
+		tokenType = normalizedConfig.RadosGWOIDCTokenType
+	}
+
 	input := cacheKeyInput{
 		Version:           cacheKeyVersion,
 		ProfileName:       profileName,
@@ -49,6 +57,7 @@ func Key(profileName string, profileConfig *config.ProfileConfig, sessionDuratio
 		OIDCProvider:      normalizedConfig.RadosGWOIDCProvider,
 		OIDCClientID:      normalizedConfig.RadosGWOIDCClientID,
 		OIDCAuthType:      normalizedConfig.RadosGWOIDCAuthType,
+		OIDCTokenType:     tokenType,
 		OIDCScope:         normalizedConfig.RadosGWOIDCScope,
 		OIDCPKCEMethod:    normalizedConfig.RadosGWOIDCPKCEMethod,
 		SSLVerify:         normalizedConfig.RadosGWSSLVerify,

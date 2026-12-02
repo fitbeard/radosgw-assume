@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/fitbeard/radosgw-assume/internal/config"
 )
 
 const (
@@ -445,6 +447,7 @@ func TestExchangeBrowserAuthorizationCode(t *testing.T) {
 	tokenData := url.Values{"code": {testBrowserCode}}
 	tests := []struct {
 		name        string
+		tokenType   config.TokenType
 		status      int
 		body        string
 		transport   error
@@ -454,8 +457,29 @@ func TestExchangeBrowserAuthorizationCode(t *testing.T) {
 		{
 			name:      "success",
 			status:    http.StatusOK,
-			body:      `{"access_token":"test-access-token"}`,
+			body:      `{"access_token":"test-access-token","id_token":"test-id-token"}`,
 			wantToken: "test-access-token",
+		},
+		{
+			name:      "id_token success",
+			tokenType: config.TokenTypeID,
+			status:    http.StatusOK,
+			body:      `{"access_token":"test-access-token","id_token":"test-id-token"}`,
+			wantToken: "test-id-token",
+		},
+		{
+			name:        "missing id_token",
+			tokenType:   config.TokenTypeID,
+			status:      http.StatusOK,
+			body:        `{"access_token":"test-access-token"}`,
+			wantContain: "no id_token received",
+		},
+		{
+			name:        "unsupported token type",
+			tokenType:   config.TokenType("refresh_token"),
+			status:      http.StatusOK,
+			body:        `{"access_token":"test-access-token"}`,
+			wantContain: "unsupported token type",
 		},
 		{
 			name:        "transport error",
@@ -506,6 +530,7 @@ func TestExchangeBrowserAuthorizationCode(t *testing.T) {
 				newBrowserTokenClient(test.status, test.body, test.transport),
 				"https://oidc.example.com/token",
 				tokenData,
+				test.tokenType,
 				"https://oidc.example.com")
 
 			if token != test.wantToken {
@@ -535,6 +560,7 @@ func TestExchangeBrowserAuthorizationCodeClosesResponseBody(t *testing.T) {
 		client,
 		"https://oidc.example.com/token",
 		url.Values{},
+		config.TokenTypeAccess,
 		"https://oidc.example.com")
 
 	if err != nil {
@@ -640,6 +666,28 @@ func TestAuthenticateBrowserFlowCustomPortAndTimeout(t *testing.T) {
 			t.Errorf("authenticateBrowserFlow() error = %v, want 2m0s timeout message", err)
 		}
 	})
+}
+
+func TestAuthenticateBrowserFlowIDToken(t *testing.T) {
+	var stderr bytes.Buffer
+	dependencies := newTestBrowserFlowDependencies(&stderr)
+	dependencies.newHTTPClient = func(bool, string) (*http.Client, error) {
+		return newBrowserTokenClient(http.StatusOK, `{"access_token":"opaque-access-token","id_token":"signed-id-token"}`, nil), nil
+	}
+	options := testOIDCOptions()
+	options.TokenType = config.TokenTypeID
+	options.Verbose = true
+
+	token, err := authenticateBrowserFlow(t.Context(), options, dependencies)
+	if err != nil {
+		t.Fatalf("authenticateBrowserFlow() error = %v", err)
+	}
+	if token != "signed-id-token" {
+		t.Errorf("token = %q, want signed-id-token", token)
+	}
+	if !strings.Contains(stderr.String(), "# ✓ Successfully obtained ID token") {
+		t.Errorf("stderr = %q, want ID token success message", stderr.String())
+	}
 }
 
 func newTestBrowserFlowDependencies(stderr io.Writer) browserFlowDependencies {

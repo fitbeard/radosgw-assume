@@ -29,6 +29,7 @@ func TestKey(t *testing.T) {
 		{name: "provider", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RadosGWOIDCProvider = "https://other-idp.example.com" }, duration: time.Hour},
 		{name: "client ID", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RadosGWOIDCClientID = "other-client" }, duration: time.Hour},
 		{name: "auth type", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RadosGWOIDCAuthType = "browser" }, duration: time.Hour},
+		{name: "token type", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RadosGWOIDCTokenType = config.TokenTypeID }, duration: time.Hour},
 		{name: "scope", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RadosGWOIDCScope = "openid email" }, duration: time.Hour},
 		{name: "PKCE", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RadosGWOIDCPKCEMethod = "plain" }, duration: time.Hour},
 		{name: "TLS", profile: "profile", configure: func(profile *config.ProfileConfig) { profile.RadosGWSSLVerify = "false" }, duration: time.Hour},
@@ -86,11 +87,13 @@ func TestKeyUsesTokenIdentityOnlyForTokenAuthentication(t *testing.T) {
 func TestKeyNormalizesEquivalentDefaults(t *testing.T) {
 	implicit := testProfileConfig()
 	implicit.RadosGWOIDCAuthType = ""
+	implicit.RadosGWOIDCTokenType = ""
 	implicit.RadosGWOIDCScope = ""
 	implicit.RadosGWOIDCPKCEMethod = ""
 	implicit.RadosGWSSLVerify = ""
 
 	explicit := testProfileConfig()
+	explicit.RadosGWOIDCTokenType = config.TokenTypeAccess
 	implicitKey, err := Key("profile", implicit, time.Hour, "")
 	if err != nil {
 		t.Fatalf("Key() implicit defaults error = %v", err)

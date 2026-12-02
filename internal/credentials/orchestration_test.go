@@ -52,6 +52,7 @@ func TestGetCredentials_AuthFlows(t *testing.T) {
 				RadosGWOIDCProvider:     "https://oidc.example.com",
 				RadosGWOIDCClientID:     "test-client",
 				RadosGWOIDCAuthType:     test.authType,
+				RadosGWOIDCTokenType:    config.TokenTypeID,
 				RadosGWOIDCScope:        "openid groups",
 				RadosGWOIDCPKCEMethod:   "plain",
 				RadosGWOIDCCallbackPort: "9400",
@@ -481,6 +482,9 @@ func assertAuthenticationOptions(t *testing.T, options auth.OIDCOptions) {
 	}
 	if options.PKCEMethod != config.PKCEMethodPlain {
 		t.Errorf("authenticate() PKCE method = %q", options.PKCEMethod)
+	}
+	if options.TokenType != config.TokenTypeID {
+		t.Errorf("authenticate() token type = %q, want %q", options.TokenType, config.TokenTypeID)
 	}
 	if options.CallbackPort != 9400 {
 		t.Errorf("authenticate() callback port = %d, want 9400", options.CallbackPort)

@@ -12,6 +12,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 		wantErr          bool
 		wantURL          string
 		wantAuthType     AuthType
+		wantTokenType    TokenType
 		wantTokenFile    string
 		wantScope        string
 		wantPKCEMethod   PKCEMethod
@@ -34,6 +35,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			wantErr:        false,
 			wantURL:        "https://test.example.com",
 			wantAuthType:   AuthTypeDevice,
+			wantTokenType:  TokenTypeAccess,
 			wantScope:      DefaultOIDCScope,
 			wantPKCEMethod: PKCEMethodS256,
 			wantSSLVerify:  SSLVerificationTrue,
@@ -56,6 +58,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 				"RADOSGW_OIDC_PROVIDER":      "https://oidc.example.com",
 				"RADOSGW_OIDC_CLIENT_ID":     "test-client",
 				"RADOSGW_OIDC_AUTH_TYPE":     "browser",
+				"RADOSGW_OIDC_TOKEN_TYPE":    "id_token",
 				"RADOSGW_OIDC_SCOPE":         "openid profile",
 				"RADOSGW_OIDC_PKCE_METHOD":   "plain",
 				"RADOSGW_OIDC_CALLBACK_PORT": "8400",
@@ -68,6 +71,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			},
 			wantURL:          "https://test.example.com",
 			wantAuthType:     AuthTypeBrowser,
+			wantTokenType:    TokenTypeID,
 			wantScope:        "openid profile",
 			wantPKCEMethod:   PKCEMethodPlain,
 			wantCallbackPort: "8400",
@@ -89,6 +93,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			wantErr:         false,
 			wantURL:         "https://test.example.com",
 			wantAuthType:    AuthTypeDevice,
+			wantTokenType:   TokenTypeAccess,
 			wantScope:       DefaultOIDCScope,
 			wantPKCEMethod:  PKCEMethodS256,
 			wantSSLVerify:   SSLVerificationTrue,
@@ -223,6 +228,17 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			wantErrContain: "radosgw_oidc_device_qr",
 		},
 		{
+			name: "invalid token type",
+			envVars: map[string]string{
+				"AWS_ENDPOINT_URL":        "https://test.example.com",
+				"RADOSGW_OIDC_PROVIDER":   "https://oidc.example.com",
+				"RADOSGW_OIDC_CLIENT_ID":  "test-client",
+				"RADOSGW_OIDC_TOKEN_TYPE": "refresh_token",
+			},
+			wantErr:        true,
+			wantErrContain: "radosgw_oidc_token_type",
+		},
+		{
 			name: "invalid role session name",
 			envVars: map[string]string{
 				"AWS_ENDPOINT_URL":          "https://test.example.com",
@@ -242,6 +258,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 				"RADOSGW_OIDC_PROVIDER",
 				"RADOSGW_OIDC_CLIENT_ID",
 				"RADOSGW_OIDC_AUTH_TYPE",
+				"RADOSGW_OIDC_TOKEN_TYPE",
 				"RADOSGW_OIDC_TOKEN",
 				"RADOSGW_OIDC_TOKEN_FILE",
 				"RADOSGW_OIDC_SCOPE",
@@ -282,6 +299,9 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			}
 			if profileConfig.RadosGWOIDCAuthType != test.wantAuthType {
 				t.Errorf("GetProfileConfigFromEnv() auth_type = %v, want %v", profileConfig.RadosGWOIDCAuthType, test.wantAuthType)
+			}
+			if profileConfig.RadosGWOIDCTokenType != test.wantTokenType {
+				t.Errorf("GetProfileConfigFromEnv() token_type = %q, want %q", profileConfig.RadosGWOIDCTokenType, test.wantTokenType)
 			}
 			if profileConfig.EffectiveTokenFile() != test.wantTokenFile {
 				t.Errorf("GetProfileConfigFromEnv() token_file = %q, want %q", profileConfig.EffectiveTokenFile(), test.wantTokenFile)

@@ -110,6 +110,9 @@ func TestProfileConfigNormalize(t *testing.T) {
 	if normalized.RadosGWOIDCAuthType != AuthTypeDevice {
 		t.Errorf("auth type = %q, want %q", normalized.RadosGWOIDCAuthType, AuthTypeDevice)
 	}
+	if normalized.RadosGWOIDCTokenType != TokenTypeAccess {
+		t.Errorf("token type = %q, want %q", normalized.RadosGWOIDCTokenType, TokenTypeAccess)
+	}
 	if normalized.RadosGWOIDCScope != DefaultOIDCScope {
 		t.Errorf("scope = %q, want %q", normalized.RadosGWOIDCScope, DefaultOIDCScope)
 	}
@@ -126,7 +129,7 @@ func TestProfileConfigNormalizeTokenDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Normalize() error = %v", err)
 	}
-	if normalized.RadosGWOIDCScope != "" || normalized.RadosGWOIDCPKCEMethod != "" {
+	if normalized.RadosGWOIDCScope != "" || normalized.RadosGWOIDCPKCEMethod != "" || normalized.RadosGWOIDCTokenType != "" {
 		t.Errorf("token defaults include unused OIDC values: %#v", normalized)
 	}
 	if normalized.RadosGWSSLVerify != SSLVerificationTrue {
@@ -142,6 +145,7 @@ func TestProfileConfigNormalizeErrors(t *testing.T) {
 	}{
 		{name: "missing profile", wantContain: "profile configuration is missing"},
 		{name: "auth type", profile: &ProfileConfig{RadosGWOIDCAuthType: "password"}, wantContain: "radosgw_oidc_auth_type"},
+		{name: "token type", profile: &ProfileConfig{RadosGWOIDCTokenType: "refresh_token"}, wantContain: "radosgw_oidc_token_type"},
 		{name: "PKCE method", profile: &ProfileConfig{RadosGWOIDCPKCEMethod: "s256"}, wantContain: "radosgw_oidc_pkce_method"},
 		{name: "SSL verification", profile: &ProfileConfig{RadosGWSSLVerify: "yes"}, wantContain: "radosgw_ssl_verify"},
 		{name: "role session name", profile: &ProfileConfig{RoleSessionName: "bad_session"}, wantContain: "role_session_name"},
@@ -351,6 +355,26 @@ func TestDeviceQREnabledAndValidate(t *testing.T) {
 			err := test.value.Validate()
 			if (err != nil) != test.wantErr {
 				t.Errorf("DeviceQR(%q).Validate() error = %v, wantErr %v", test.value, err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestTokenTypeValidate(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		tokenType TokenType
+		wantErr   bool
+	}{
+		{name: "unset"},
+		{name: "access_token", tokenType: TokenTypeAccess},
+		{name: "id_token", tokenType: TokenTypeID},
+		{name: "unsupported", tokenType: "refresh_token", wantErr: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := test.tokenType.Validate()
+			if (err != nil) != test.wantErr {
+				t.Errorf("TokenType(%q).Validate() error = %v, wantErr %v", test.tokenType, err, test.wantErr)
 			}
 		})
 	}
