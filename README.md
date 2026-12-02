@@ -134,7 +134,7 @@ Options:
       --show-credentials    Allow credential exports to be printed to a terminal
       --qr                  Display a QR code during device authentication
       --no-prompt           Keep the original prompt in an authenticated shell
-      --no-cache            Bypass the credential-process cache
+      --no-cache            Bypass the credential cache
 
 Commands:
   exec                      Run a command with temporary credentials
@@ -251,7 +251,7 @@ radosgw-assume credential-process -p assume-device
 
 It writes the AWS process credential provider JSON document to stdout. When a controlling terminal is available, authentication instructions and progress are written there because AWS tooling can capture process stderr; otherwise they fall back to stderr. The command requires an explicit `-p/--profile` or `--env`; integrations must not depend on an interactive profile selector.
 
-Temporary STS credentials are cached by default in the operating system's user cache directory. Cache directories and files use `0700` and `0600` permissions, writes are atomic, and concurrent requests for the same profile are locked so they do not open multiple authentication flows. Cache entries are isolated by effective profile configuration, requested duration, and token identity for token authentication. The renewal window is 10% of the requested duration, bounded to a minimum of one minute and a maximum of 15 minutes. Use `--no-cache` to bypass both cache reads and writes.
+Temporary STS credentials are cached by default in the operating system's user cache directory and shared across profile-based `eval`/`source`, `exec`, `shell`, and `credential-process` invocations (environment-variable `--env` mode skips disk caching for `eval`/`source`, `exec`, and `shell` to avoid writes in ephemeral CI or read-only containers). Cache directories and files use `0700` and `0600` permissions, writes are atomic, and concurrent requests for the same profile are locked so they do not open multiple authentication flows. Cache entries are isolated by effective profile configuration, requested duration, and token identity for token authentication. The renewal window is 10% of the requested duration, bounded to a minimum of one minute and a maximum of 15 minutes. Use `--no-cache` on any mode to bypass both cache reads and writes.
 
 The cache is stored in `~/Library/Caches/radosgw-assume/credentials-v1` on macOS. On Linux it is stored in `$XDG_CACHE_HOME/radosgw-assume/credentials-v1`, or `~/.cache/radosgw-assume/credentials-v1` when `XDG_CACHE_HOME` is unset. The hashed `.json` files contain live temporary credentials and must not be displayed, shared, or committed.
 

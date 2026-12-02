@@ -34,7 +34,7 @@ func FprintUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "      --show-credentials    Allow credential exports to be printed to a terminal")
 	_, _ = fmt.Fprintln(w, "      --qr                  Display a QR code during device authentication")
 	_, _ = fmt.Fprintln(w, "      --no-prompt           Keep the original prompt in an authenticated shell")
-	_, _ = fmt.Fprintln(w, "      --no-cache            Bypass the credential-process cache")
+	_, _ = fmt.Fprintln(w, "      --no-cache            Bypass the credential cache")
 	_, _ = fmt.Fprintln(w)
 	_, _ = fmt.Fprintln(w, "Commands:")
 	_, _ = fmt.Fprintln(w, "  exec                      Run a command with temporary credentials")

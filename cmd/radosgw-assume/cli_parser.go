@@ -323,9 +323,6 @@ func validateScopedOptions(options cliOptions) error {
 	if options.noPrompt && options.action != actionShell {
 		return fmt.Errorf("--no-prompt can only be used with the shell command")
 	}
-	if options.noCache && options.action != actionCredentialProcess {
-		return fmt.Errorf("--no-cache can only be used with the credential-process command")
-	}
 	return nil
 }
 

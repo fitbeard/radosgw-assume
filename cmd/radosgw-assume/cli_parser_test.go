@@ -183,6 +183,32 @@ func TestParseCLIArguments(t *testing.T) {
 			want: cliOptions{action: actionCredentialProcess, useEnv: true, sessionDuration: time.Hour},
 		},
 		{
+			name: "run without cache",
+			args: []string{"--profile", "profile", "--no-cache"},
+			want: cliOptions{profileName: "profile", noCache: true, sessionDuration: time.Hour},
+		},
+		{
+			name: "exec without cache",
+			args: []string{"exec", "--profile", "profile", "--no-cache", "--", "aws", "s3", "ls"},
+			want: cliOptions{
+				action:          actionExec,
+				profileName:     "profile",
+				noCache:         true,
+				sessionDuration: time.Hour,
+				command:         []string{"aws", "s3", "ls"},
+			},
+		},
+		{
+			name: "shell without cache",
+			args: []string{"shell", "--profile", "profile", "--no-cache"},
+			want: cliOptions{
+				action:          actionShell,
+				profileName:     "profile",
+				noCache:         true,
+				sessionDuration: time.Hour,
+			},
+		},
+		{
 			name: "credential process without cache",
 			args: []string{"credential-process", "--profile", "profile", "--no-cache"},
 			want: cliOptions{action: actionCredentialProcess, profileName: "profile", noCache: true, sessionDuration: time.Hour},
@@ -288,7 +314,6 @@ func TestParseCLIArgumentsErrors(t *testing.T) {
 		{name: "credential process delimiter", args: []string{"credential-process", "--"}, wantMessage: "unexpected argument '--'"},
 		{name: "credential process prompt option", args: []string{"credential-process", "-p", "profile", "--no-prompt"}, wantMessage: "--no-prompt can only be used with the shell command"},
 		{name: "credential process show credentials option", args: []string{"credential-process", "-p", "profile", "--show-credentials"}, wantMessage: "--show-credentials can only be used with the default export action"},
-		{name: "cache option without credential process", args: []string{"--profile", "profile", "--no-cache"}, wantMessage: "--no-cache can only be used with the credential-process command"},
 		{name: "cache command missing", args: []string{"cache"}, wantMessage: "cache requires 'status' or 'clear'"},
 		{name: "cache command unknown", args: []string{"cache", "prune"}, wantMessage: "unknown cache command 'prune'"},
 		{name: "cache status argument", args: []string{"cache", "status", "extra"}, wantMessage: "unexpected cache argument 'extra'"},

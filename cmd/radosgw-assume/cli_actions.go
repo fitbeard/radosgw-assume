@@ -159,12 +159,17 @@ func (r *cliRunner) acquireCredentials(ctx context.Context, options cliOptions, 
 			NoCache: options.noCache,
 		})
 	}
-	return r.getCredentials(ctx, credentials.RequestOptions{
-		ProfileName:     profile.name,
-		ProfileConfig:   profile.profileConfig,
-		AWSConfig:       profile.awsConfig,
-		Verbose:         options.verbose,
-		SessionDuration: sessionDuration,
+	return r.getCredentials(ctx, credentials.CachedRequestOptions{
+		RequestOptions: credentials.RequestOptions{
+			ProfileName:     profile.name,
+			ProfileConfig:   profile.profileConfig,
+			AWSConfig:       profile.awsConfig,
+			Verbose:         options.verbose,
+			SessionDuration: sessionDuration,
+			Output:          r.stderr,
+		},
+		NoCache:         options.noCache || options.useEnv,
+		FallbackOnError: true,
 	})
 }
 
