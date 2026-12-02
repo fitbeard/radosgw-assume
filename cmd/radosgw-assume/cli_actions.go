@@ -115,6 +115,19 @@ func (r *cliRunner) loadCLIProfile(options cliOptions) (*cliProfile, int) {
 }
 
 func (r *cliRunner) acquireCredentials(ctx context.Context, options cliOptions, profile *cliProfile) (*config.AssumeRoleResult, error) {
+	sessionDuration := options.sessionDuration
+	if !options.sessionDurationSet {
+		if configured := profile.profileConfig.EffectiveSessionDuration(); configured != "" {
+			parsed, err := config.ParseSessionDuration(configured)
+			if err != nil {
+				return nil, err
+			}
+			sessionDuration = parsed
+		} else if profile.profileConfig.SourceProfile != "" {
+			sessionDuration = 0
+		}
+	}
+
 	if options.action == actionCredentialProcess {
 		authenticationOutput := r.stderr
 		terminal, terminalErr := r.openTerminal()
@@ -128,7 +141,7 @@ func (r *cliRunner) acquireCredentials(ctx context.Context, options cliOptions, 
 				ProfileConfig:   profile.profileConfig,
 				AWSConfig:       profile.awsConfig,
 				Verbose:         options.verbose,
-				SessionDuration: options.sessionDuration,
+				SessionDuration: sessionDuration,
 				Output:          authenticationOutput,
 			},
 			NoCache: options.noCache,
@@ -139,7 +152,7 @@ func (r *cliRunner) acquireCredentials(ctx context.Context, options cliOptions, 
 		ProfileConfig:   profile.profileConfig,
 		AWSConfig:       profile.awsConfig,
 		Verbose:         options.verbose,
-		SessionDuration: options.sessionDuration,
+		SessionDuration: sessionDuration,
 	})
 }
 

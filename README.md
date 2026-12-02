@@ -174,6 +174,7 @@ Environment Variables (when using -e/--env):
   AWS_ENDPOINT_URL           - RadosGW endpoint URL (required)
   RADOSGW_ROLE_ARN           - Role ARN to assume (required)
   RADOSGW_ROLE_SESSION_NAME  - Role session name (optional, default: radosgw-assume-TIMESTAMP)
+  RADOSGW_SESSION_DURATION   - Session duration: 15m-12h or seconds (optional, default: 1h)
   RADOSGW_OIDC_AUTH_TYPE     - Auth type: device|browser|token (optional, default: device)
   RADOSGW_OIDC_TOKEN_TYPE    - OIDC token exchanged with STS: access_token|id_token (optional, default: access_token)
   RADOSGW_OIDC_TOKEN         - Pre-existing OIDC token (for token auth type)
@@ -386,6 +387,7 @@ radosgw_oidc_pkce_method = S256
 radosgw_ssl_verify       = false
 role_arn                 = arn:aws:iam:::role/examples/KeycloakExample
 role_session_name        = my-custom-session
+duration_seconds         = 7200          # Optional: 15m-12h (or alias radosgw_session_duration = 2h; overridden by -d/--duration)
 
 [profile workload-token]
 endpoint_url            = https://storage.example.com
@@ -413,6 +415,7 @@ export RADOSGW_OIDC_PROVIDER="https://keycloak.example.com/realms/myrealm"
 export RADOSGW_OIDC_CLIENT_ID="rgw-client-public"
 export RADOSGW_ROLE_ARN="arn:aws:iam:::role/examples/KeycloakExample"
 export RADOSGW_ROLE_SESSION_NAME="my-session" # Optional
+export RADOSGW_SESSION_DURATION="2h"          # Optional: 15m-12h or seconds (overridden by -d/--duration)
 export RADOSGW_OIDC_AUTH_TYPE="device"        # device|browser|token
 export RADOSGW_OIDC_TOKEN_TYPE="access_token" # Optional: access_token (default) or id_token
 export RADOSGW_OIDC_TOKEN_FILE="/path/to/jwt" # Optional: token file for auth_type=token (instead of RADOSGW_OIDC_TOKEN)

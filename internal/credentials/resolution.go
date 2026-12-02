@@ -98,3 +98,21 @@ func resolveCredentialConfig(profileName string, profileConfig *config.ProfileCo
 		deviceQR:        sourceConfig.RadosGWOIDCDeviceQR.Enabled(),
 	}, nil
 }
+
+const defaultSessionDuration = time.Hour
+
+func resolveSessionDuration(requested time.Duration, effectiveConfig *config.ProfileConfig) (time.Duration, error) {
+	if requested > 0 {
+		return requested, nil
+	}
+	if effectiveConfig != nil {
+		if configured := effectiveConfig.EffectiveSessionDuration(); configured != "" {
+			parsed, err := config.ParseSessionDuration(configured)
+			if err != nil {
+				return 0, err
+			}
+			return parsed, nil
+		}
+	}
+	return defaultSessionDuration, nil
+}

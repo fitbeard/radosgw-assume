@@ -233,6 +233,36 @@ func ParseAuthTimeout(value string) (time.Duration, error) {
 	return parsed, nil
 }
 
+// ParseSessionDuration parses duration_seconds / radosgw_session_duration.
+// Empty returns (0, nil) to indicate the default session duration (1h).
+// Accepts Go duration strings (e.g. "2h", "30m") or integer seconds (e.g. "7200"),
+// validated to the STS limits (15m-12h).
+func ParseSessionDuration(value string) (time.Duration, error) {
+	if value == "" {
+		return 0, nil
+	}
+	parsed, err := duration.Parse(value)
+	if err != nil {
+		return 0, fmt.Errorf("invalid session duration %q: %w", value, err)
+	}
+	if err := duration.Validate(parsed); err != nil {
+		return 0, fmt.Errorf("invalid session duration %q: %w", value, err)
+	}
+	return parsed, nil
+}
+
+// EffectiveSessionDuration returns the configured session duration string,
+// preferring radosgw_session_duration and falling back to duration_seconds.
+func (profileConfig *ProfileConfig) EffectiveSessionDuration() string {
+	if profileConfig == nil {
+		return ""
+	}
+	if profileConfig.RadosGWSessionDuration != "" {
+		return profileConfig.RadosGWSessionDuration
+	}
+	return profileConfig.DurationSeconds
+}
+
 // EffectiveTokenFile returns the configured token file path, preferring
 // radosgw_oidc_token_file and falling back to web_identity_token_file.
 func (profileConfig *ProfileConfig) EffectiveTokenFile() string {
@@ -281,6 +311,25 @@ func (profileConfig *ProfileConfig) ValidateValues() error {
 		if err := ValidateSessionName(profileConfig.RoleSessionName); err != nil {
 			return fmt.Errorf("invalid role_session_name %q: %w", profileConfig.RoleSessionName, err)
 		}
+	}
+	var parsedAWSDuration time.Duration
+	if profileConfig.DurationSeconds != "" {
+		var err error
+		parsedAWSDuration, err = ParseSessionDuration(profileConfig.DurationSeconds)
+		if err != nil {
+			return fmt.Errorf("duration_seconds: %w", err)
+		}
+	}
+	var parsedRadosGWDuration time.Duration
+	if profileConfig.RadosGWSessionDuration != "" {
+		var err error
+		parsedRadosGWDuration, err = ParseSessionDuration(profileConfig.RadosGWSessionDuration)
+		if err != nil {
+			return fmt.Errorf("radosgw_session_duration: %w", err)
+		}
+	}
+	if parsedAWSDuration > 0 && parsedRadosGWDuration > 0 && parsedAWSDuration != parsedRadosGWDuration {
+		return fmt.Errorf("cannot set both duration_seconds and radosgw_session_duration to different values")
 	}
 	return nil
 }

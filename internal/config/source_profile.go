@@ -127,6 +127,13 @@ func mergeProfileConfigs(sourceConfig, profileConfig *ProfileConfig) *ProfileCon
 	if profileConfig.RoleSessionName != "" {
 		mergedConfig.RoleSessionName = profileConfig.RoleSessionName
 	}
+	if profileConfig.RadosGWSessionDuration != "" {
+		mergedConfig.RadosGWSessionDuration = profileConfig.RadosGWSessionDuration
+		mergedConfig.DurationSeconds = ""
+	} else if profileConfig.DurationSeconds != "" {
+		mergedConfig.DurationSeconds = profileConfig.DurationSeconds
+		mergedConfig.RadosGWSessionDuration = ""
+	}
 	mergedConfig.SourceProfile = ""
 
 	return &mergedConfig

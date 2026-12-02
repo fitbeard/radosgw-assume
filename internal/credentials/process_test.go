@@ -314,6 +314,49 @@ func TestGetProcessCredentialsTokenFileConflictError(t *testing.T) {
 	}
 }
 
+func TestGetProcessCredentialsUsesProfileDurationWhenUnset(t *testing.T) {
+	profile := processTestProfile()
+	profile.DurationSeconds = "7200"
+
+	cache := &testProcessCredentialCache{retrieve: true}
+	dependencies := processTestDependencies(t)
+	dependencies.resolveSourceProfile = func(p *config.ProfileConfig, _ *ini.File, _ bool) (*config.ProfileConfig, error) {
+		return p, nil
+	}
+	var gotCacheDuration time.Duration
+	dependencies.newCache = func(duration time.Duration) (processCredentialCache, error) {
+		gotCacheDuration = duration
+		return cache, nil
+	}
+	var gotRetrieveDuration time.Duration
+	dependencies.getCredentials = func(_ context.Context, options RequestOptions) (*config.AssumeRoleResult, error) {
+		gotRetrieveDuration = options.SessionDuration
+		return processTestResult(), nil
+	}
+
+	if _, err := getProcessCredentials(t.Context(), ProcessRequestOptions{RequestOptions: RequestOptions{
+		ProfileName:     "profile",
+		ProfileConfig:   profile,
+		SessionDuration: 0,
+		Output:          io.Discard,
+	}}, dependencies); err != nil {
+		t.Fatalf("getProcessCredentials() error = %v", err)
+	}
+	if gotCacheDuration != 2*time.Hour {
+		t.Errorf("newCache() duration = %v, want 2h", gotCacheDuration)
+	}
+	if gotRetrieveDuration != 2*time.Hour {
+		t.Errorf("getCredentials() duration = %v, want 2h", gotRetrieveDuration)
+	}
+	wantKey, err := credentialcache.Key("profile", profile, 2*time.Hour, "")
+	if err != nil {
+		t.Fatalf("credentialcache.Key() error = %v", err)
+	}
+	if cache.key != wantKey {
+		t.Errorf("cache key = %q, want %q (matching 2h profile duration)", cache.key, wantKey)
+	}
+}
+
 func TestGetProcessCredentialsErrors(t *testing.T) {
 	tests := []struct {
 		name        string

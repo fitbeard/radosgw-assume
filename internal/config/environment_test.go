@@ -7,23 +7,24 @@ import (
 
 func TestGetProfileConfigFromEnv(t *testing.T) {
 	tests := []struct {
-		name             string
-		envVars          map[string]string
-		wantErr          bool
-		wantURL          string
-		wantAuthType     AuthType
-		wantTokenType    TokenType
-		wantTokenFile    string
-		wantScope        string
-		wantPKCEMethod   PKCEMethod
-		wantCallbackPort string
-		wantAuthTimeout  string
-		wantDeviceQR     DeviceQR
-		wantSSLVerify    SSLVerification
-		wantCABundle     string
-		wantRoleARN      string
-		wantSessionName  string
-		wantErrContain   string
+		name                string
+		envVars             map[string]string
+		wantErr             bool
+		wantURL             string
+		wantAuthType        AuthType
+		wantTokenType       TokenType
+		wantTokenFile       string
+		wantScope           string
+		wantPKCEMethod      PKCEMethod
+		wantCallbackPort    string
+		wantAuthTimeout     string
+		wantDeviceQR        DeviceQR
+		wantSSLVerify       SSLVerification
+		wantCABundle        string
+		wantRoleARN         string
+		wantSessionName     string
+		wantSessionDuration string
+		wantErrContain      string
 	}{
 		{
 			name: "complete OIDC config",
@@ -68,19 +69,21 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 				"AWS_CA_BUNDLE":              "/etc/ssl/custom-ca.pem",
 				"RADOSGW_ROLE_ARN":           "arn:aws:iam::123456789012:role/TestRole",
 				"RADOSGW_ROLE_SESSION_NAME":  "custom-session",
+				"RADOSGW_SESSION_DURATION":   "4h",
 			},
-			wantURL:          "https://test.example.com",
-			wantAuthType:     AuthTypeBrowser,
-			wantTokenType:    TokenTypeID,
-			wantScope:        "openid profile",
-			wantPKCEMethod:   PKCEMethodPlain,
-			wantCallbackPort: "8400",
-			wantAuthTimeout:  "2m",
-			wantDeviceQR:     DeviceQRTrue,
-			wantSSLVerify:    SSLVerificationFalse,
-			wantCABundle:     "/etc/ssl/custom-ca.pem",
-			wantRoleARN:      "arn:aws:iam::123456789012:role/TestRole",
-			wantSessionName:  "custom-session",
+			wantURL:             "https://test.example.com",
+			wantAuthType:        AuthTypeBrowser,
+			wantTokenType:       TokenTypeID,
+			wantScope:           "openid profile",
+			wantPKCEMethod:      PKCEMethodPlain,
+			wantCallbackPort:    "8400",
+			wantAuthTimeout:     "2m",
+			wantDeviceQR:        DeviceQRTrue,
+			wantSSLVerify:       SSLVerificationFalse,
+			wantCABundle:        "/etc/ssl/custom-ca.pem",
+			wantRoleARN:         "arn:aws:iam::123456789012:role/TestRole",
+			wantSessionName:     "custom-session",
+			wantSessionDuration: "4h",
 		},
 		{
 			name: "with custom session name",
@@ -239,6 +242,17 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			wantErrContain: "radosgw_oidc_token_type",
 		},
 		{
+			name: "invalid session duration",
+			envVars: map[string]string{
+				"AWS_ENDPOINT_URL":         "https://test.example.com",
+				"RADOSGW_OIDC_PROVIDER":    "https://oidc.example.com",
+				"RADOSGW_OIDC_CLIENT_ID":   "test-client",
+				"RADOSGW_SESSION_DURATION": "10m",
+			},
+			wantErr:        true,
+			wantErrContain: "radosgw_session_duration",
+		},
+		{
 			name: "invalid role session name",
 			envVars: map[string]string{
 				"AWS_ENDPOINT_URL":          "https://test.example.com",
@@ -270,6 +284,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 				"AWS_CA_BUNDLE",
 				"RADOSGW_ROLE_ARN",
 				"RADOSGW_ROLE_SESSION_NAME",
+				"RADOSGW_SESSION_DURATION",
 			} {
 				t.Setenv(key, "")
 			}
@@ -332,6 +347,9 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			}
 			if profileConfig.RoleSessionName != test.wantSessionName {
 				t.Errorf("GetProfileConfigFromEnv() session_name = %v, want %v", profileConfig.RoleSessionName, test.wantSessionName)
+			}
+			if profileConfig.EffectiveSessionDuration() != test.wantSessionDuration {
+				t.Errorf("GetProfileConfigFromEnv() session_duration = %q, want %q", profileConfig.EffectiveSessionDuration(), test.wantSessionDuration)
 			}
 		})
 	}

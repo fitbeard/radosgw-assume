@@ -391,6 +391,87 @@ func TestGetCredentials_SourceProfileError(t *testing.T) {
 	}
 }
 
+func TestGetCredentials_ProfileAndInheritedSessionDuration(t *testing.T) {
+	t.Run("uses inherited duration_seconds when request duration is unset", func(t *testing.T) {
+		stderr := &bytes.Buffer{}
+		dependencies := newTestCredentialDependencies(t, stderr)
+		dependencies.resolveSourceProfile = func(*config.ProfileConfig, *ini.File, bool) (*config.ProfileConfig, error) {
+			return &config.ProfileConfig{
+				EndpointURL:         "https://storage.example.com",
+				RadosGWOIDCAuthType: config.AuthTypeToken,
+				DurationSeconds:     "7200",
+			}, nil
+		}
+		dependencies.getenv = func(name string) string {
+			if name == "RADOSGW_OIDC_TOKEN" {
+				return "test-token"
+			}
+			return ""
+		}
+		var gotDuration time.Duration
+		dependencies.assumeRole = func(_ context.Context, options sts.AssumeRoleOptions) (*config.AssumeRoleResult, error) {
+			gotDuration = options.SessionDuration
+			return &config.AssumeRoleResult{EndpointURL: options.EndpointURL}, nil
+		}
+
+		_, err := getCredentials(t.Context(), RequestOptions{
+			ProfileName: "derived",
+			ProfileConfig: &config.ProfileConfig{
+				RoleArn:       "arn:aws:iam::123456789012:role/TestRole",
+				SourceProfile: "base",
+			},
+			AWSConfig:       ini.Empty(),
+			Verbose:         true,
+			SessionDuration: 0,
+			Output:          stderr,
+		}, dependencies)
+		if err != nil {
+			t.Fatalf("getCredentials() error = %v", err)
+		}
+		if gotDuration != 2*time.Hour {
+			t.Errorf("assumeRole() duration = %v, want 2h", gotDuration)
+		}
+		if !strings.Contains(stderr.String(), "# Session duration: 7200 seconds (2h)") {
+			t.Errorf("verbose output = %q, want 2h duration", stderr.String())
+		}
+	})
+
+	t.Run("explicit request duration overrides profile duration", func(t *testing.T) {
+		stderr := &bytes.Buffer{}
+		dependencies := newTestCredentialDependencies(t, stderr)
+		dependencies.getenv = func(name string) string {
+			if name == "RADOSGW_OIDC_TOKEN" {
+				return "test-token"
+			}
+			return ""
+		}
+		var gotDuration time.Duration
+		dependencies.assumeRole = func(_ context.Context, options sts.AssumeRoleOptions) (*config.AssumeRoleResult, error) {
+			gotDuration = options.SessionDuration
+			return &config.AssumeRoleResult{EndpointURL: options.EndpointURL}, nil
+		}
+
+		_, err := getCredentials(t.Context(), RequestOptions{
+			ProfileName: "explicit",
+			ProfileConfig: &config.ProfileConfig{
+				EndpointURL:            "https://storage.example.com",
+				RoleArn:                "arn:aws:iam::123456789012:role/TestRole",
+				RadosGWOIDCAuthType:    config.AuthTypeToken,
+				RadosGWSessionDuration: "4h",
+			},
+			AWSConfig:       ini.Empty(),
+			SessionDuration: time.Hour,
+			Output:          stderr,
+		}, dependencies)
+		if err != nil {
+			t.Fatalf("getCredentials() error = %v", err)
+		}
+		if gotDuration != time.Hour {
+			t.Errorf("assumeRole() duration = %v, want 1h override", gotDuration)
+		}
+	})
+}
+
 func TestGetCredentials_TokenFileFromProfile(t *testing.T) {
 	stderr := &bytes.Buffer{}
 	dependencies := newTestCredentialDependencies(t, stderr)

@@ -18,6 +18,8 @@ type ProfileConfig struct {
 	CABundle                string          `ini:"ca_bundle"`
 	RoleArn                 string          `ini:"role_arn"`
 	RoleSessionName         string          `ini:"role_session_name"`
+	DurationSeconds         string          `ini:"duration_seconds"`
+	RadosGWSessionDuration  string          `ini:"radosgw_session_duration"`
 	SourceProfile           string          `ini:"source_profile"`
 }
 

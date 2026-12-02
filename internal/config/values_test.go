@@ -172,6 +172,24 @@ func TestProfileConfigNormalizeErrors(t *testing.T) {
 			profile:     &ProfileConfig{RadosGWOIDCDeviceQR: "yes"},
 			wantContain: "radosgw_oidc_device_qr",
 		},
+		{
+			name:        "invalid duration_seconds",
+			profile:     &ProfileConfig{DurationSeconds: "600"},
+			wantContain: "duration_seconds",
+		},
+		{
+			name:        "invalid radosgw_session_duration",
+			profile:     &ProfileConfig{RadosGWSessionDuration: "13h"},
+			wantContain: "radosgw_session_duration",
+		},
+		{
+			name: "conflicting session durations",
+			profile: &ProfileConfig{
+				DurationSeconds:        "7200",
+				RadosGWSessionDuration: "1h",
+			},
+			wantContain: "cannot set both duration_seconds and radosgw_session_duration",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			result, err := test.profile.Normalize()
@@ -375,6 +393,95 @@ func TestTokenTypeValidate(t *testing.T) {
 			err := test.tokenType.Validate()
 			if (err != nil) != test.wantErr {
 				t.Errorf("TokenType(%q).Validate() error = %v, wantErr %v", test.tokenType, err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestParseSessionDuration(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    time.Duration
+		wantErr bool
+	}{
+		{value: "", want: 0},
+		{value: "900", want: 15 * time.Minute},
+		{value: "7200", want: 2 * time.Hour},
+		{value: "2h", want: 2 * time.Hour},
+		{value: "12h", want: 12 * time.Hour},
+		{value: "0", wantErr: true},
+		{value: "14m", wantErr: true},
+		{value: "13h", wantErr: true},
+		{value: "tomorrow", wantErr: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.value, func(t *testing.T) {
+			got, err := ParseSessionDuration(test.value)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("ParseSessionDuration(%q) error = %v, wantErr %v", test.value, err, test.wantErr)
+			}
+			if got != test.want {
+				t.Errorf("ParseSessionDuration(%q) = %v, want %v", test.value, got, test.want)
+			}
+		})
+	}
+}
+
+func TestProfileConfigSessionDurationAliases(t *testing.T) {
+	if got := (*ProfileConfig)(nil).EffectiveSessionDuration(); got != "" {
+		t.Errorf("nil.EffectiveSessionDuration() = %q, want empty", got)
+	}
+
+	for _, test := range []struct {
+		name    string
+		iniText string
+		want    time.Duration
+	}{
+		{
+			name: "duration_seconds",
+			iniText: `[profile dur]
+endpoint_url = https://storage.example.com
+duration_seconds = 7200
+role_arn = arn:aws:iam::123456789012:role/TestRole
+`,
+			want: 2 * time.Hour,
+		},
+		{
+			name: "radosgw_session_duration",
+			iniText: `[profile dur]
+endpoint_url = https://storage.example.com
+radosgw_session_duration = 4h
+role_arn = arn:aws:iam::123456789012:role/TestRole
+`,
+			want: 4 * time.Hour,
+		},
+		{
+			name: "equivalent aliases allowed",
+			iniText: `[profile dur]
+endpoint_url = https://storage.example.com
+duration_seconds = 7200
+radosgw_session_duration = 2h
+role_arn = arn:aws:iam::123456789012:role/TestRole
+`,
+			want: 2 * time.Hour,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			awsConfig, err := ini.Load([]byte(test.iniText))
+			if err != nil {
+				t.Fatalf("ini.Load() error = %v", err)
+			}
+			profile, err := GetProfileConfig("dur", awsConfig)
+			if err != nil {
+				t.Fatalf("GetProfileConfig() error = %v", err)
+			}
+			got, err := ParseSessionDuration(profile.EffectiveSessionDuration())
+			if err != nil {
+				t.Fatalf("ParseSessionDuration() error = %v", err)
+			}
+			if got != test.want {
+				t.Errorf("duration = %v, want %v", got, test.want)
 			}
 		})
 	}
