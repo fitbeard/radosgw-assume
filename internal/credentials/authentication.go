@@ -11,12 +11,16 @@ import (
 func authenticate(ctx context.Context, resolvedConfig *resolvedCredentialConfig, verboseMode bool, dependencies credentialDependencies) (string, error) {
 	switch resolvedConfig.authType {
 	case config.AuthTypeToken:
-		accessToken := dependencies.getenv("RADOSGW_OIDC_TOKEN")
-		if accessToken == "" {
-			return "", fmt.Errorf("RADOSGW_OIDC_TOKEN environment variable is required for token auth type")
+		tokenSource, err := resolveOIDCToken(resolvedConfig.tokenFile, dependencies.getenv, dependencies.readTokenFile)
+		if err != nil {
+			return "", err
 		}
-		verbosef(dependencies.stderr, verboseMode, "# Using pre-existing OIDC token\n")
-		return accessToken, nil
+		if tokenSource.filePath != "" {
+			verbosef(dependencies.stderr, verboseMode, "# Reading OIDC token from file: %s\n", tokenSource.filePath)
+		} else {
+			verbosef(dependencies.stderr, verboseMode, "# Using pre-existing OIDC token\n")
+		}
+		return tokenSource.token, nil
 	case config.AuthTypeDevice:
 		verbosef(dependencies.stderr, verboseMode, "# Starting device authentication flow\n")
 		accessToken, err := dependencies.authenticateDevice(ctx, oidcOptions(resolvedConfig, verboseMode))

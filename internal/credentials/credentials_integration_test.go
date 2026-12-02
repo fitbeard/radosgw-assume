@@ -71,11 +71,10 @@ func TestGetCredentialsHonorsCancellation(t *testing.T) {
 }
 
 func TestGetCredentials_TokenAuth(t *testing.T) {
-	originalToken := os.Getenv("RADOSGW_OIDC_TOKEN")
-	defer func() { _ = os.Setenv("RADOSGW_OIDC_TOKEN", originalToken) }()
+	t.Setenv("RADOSGW_OIDC_TOKEN", "")
+	t.Setenv("RADOSGW_OIDC_TOKEN_FILE", "")
 
 	awsConfig := ini.Empty()
-	_ = os.Unsetenv("RADOSGW_OIDC_TOKEN")
 
 	profileConfig := &config.ProfileConfig{
 		EndpointURL:         "https://test.example.com",
@@ -467,6 +466,60 @@ func TestGetCredentials_CustomCABundle(t *testing.T) {
 	}
 	if result.AccessKeyID != "test-access-key" || result.CABundle != caBundlePath {
 		t.Errorf("GetCredentials() = (%q, ca=%q), want test-access-key and %q", result.AccessKeyID, result.CABundle, caBundlePath)
+	}
+}
+
+func TestGetCredentials_TokenFileAuth(t *testing.T) {
+	t.Setenv("RADOSGW_OIDC_TOKEN", "")
+	t.Setenv("RADOSGW_OIDC_TOKEN_FILE", "")
+
+	var gotToken string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Errorf("ParseForm() error = %v", err)
+		}
+		gotToken = r.FormValue("WebIdentityToken")
+		w.Header().Set("Content-Type", "text/xml")
+		_, _ = fmt.Fprint(w, `<?xml version="1.0" encoding="UTF-8"?>
+<AssumeRoleWithWebIdentityResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
+  <AssumeRoleWithWebIdentityResult>
+    <AssumedRoleUser>
+      <Arn>arn:aws:sts::123456789012:assumed-role/K8sRole/k8s-session</Arn>
+      <AssumedRoleId>AROATEST:k8s-session</AssumedRoleId>
+    </AssumedRoleUser>
+    <Credentials>
+      <AccessKeyId>token-file-access-key</AccessKeyId>
+      <SecretAccessKey>token-file-secret-key</SecretAccessKey>
+      <SessionToken>token-file-session-token</SessionToken>
+      <Expiration>2030-01-01T00:00:00Z</Expiration>
+    </Credentials>
+  </AssumeRoleWithWebIdentityResult>
+  <ResponseMetadata><RequestId>test-request-id</RequestId></ResponseMetadata>
+</AssumeRoleWithWebIdentityResponse>`)
+	}))
+	t.Cleanup(server.Close)
+
+	tokenPath := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(tokenPath, []byte("projected.jwt.token\n"), 0o600); err != nil {
+		t.Fatalf("write token file: %v", err)
+	}
+
+	profileConfig := &config.ProfileConfig{
+		EndpointURL:          server.URL,
+		RoleArn:              "arn:aws:iam::123456789012:role/K8sRole",
+		RadosGWOIDCAuthType:  config.AuthTypeToken,
+		WebIdentityTokenFile: tokenPath,
+	}
+
+	result, err := GetCredentials(t.Context(), testRequestOptions("k8s-profile", profileConfig, ini.Empty()))
+	if err != nil {
+		t.Fatalf("GetCredentials() with token file error = %v", err)
+	}
+	if gotToken != "projected.jwt.token" {
+		t.Errorf("STS received WebIdentityToken = %q, want %q", gotToken, "projected.jwt.token")
+	}
+	if result.AccessKeyID != "token-file-access-key" {
+		t.Errorf("AccessKeyID = %q, want token-file-access-key", result.AccessKeyID)
 	}
 }
 

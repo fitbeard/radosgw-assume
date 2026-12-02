@@ -18,7 +18,7 @@ const (
 	AuthTypeDevice AuthType = "device"
 	// AuthTypeBrowser uses the browser authorization-code flow.
 	AuthTypeBrowser AuthType = "browser"
-	// AuthTypeToken uses an existing token from the environment.
+	// AuthTypeToken uses an existing token from the environment or a token file.
 	AuthTypeToken AuthType = "token"
 )
 
@@ -126,6 +126,18 @@ func ValidateSessionName(name string) error {
 	return nil
 }
 
+// EffectiveTokenFile returns the configured token file path, preferring
+// radosgw_oidc_token_file and falling back to web_identity_token_file.
+func (profileConfig *ProfileConfig) EffectiveTokenFile() string {
+	if profileConfig == nil {
+		return ""
+	}
+	if profileConfig.RadosGWOIDCTokenFile != "" {
+		return profileConfig.RadosGWOIDCTokenFile
+	}
+	return profileConfig.WebIdentityTokenFile
+}
+
 // ValidateValues validates values that may be specified on either a complete
 // profile or a partial profile participating in source_profile inheritance.
 func (profileConfig *ProfileConfig) ValidateValues() error {
@@ -140,6 +152,11 @@ func (profileConfig *ProfileConfig) ValidateValues() error {
 	}
 	if err := profileConfig.RadosGWSSLVerify.Validate(); err != nil {
 		return err
+	}
+	if profileConfig.RadosGWOIDCTokenFile != "" &&
+		profileConfig.WebIdentityTokenFile != "" &&
+		profileConfig.RadosGWOIDCTokenFile != profileConfig.WebIdentityTokenFile {
+		return fmt.Errorf("cannot set both radosgw_oidc_token_file and web_identity_token_file to different paths")
 	}
 	if profileConfig.RoleSessionName != "" {
 		if err := ValidateSessionName(profileConfig.RoleSessionName); err != nil {

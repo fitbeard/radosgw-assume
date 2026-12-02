@@ -20,6 +20,7 @@ type processCredentialCache interface {
 type processCredentialDependencies struct {
 	resolveSourceProfile func(*config.ProfileConfig, *ini.File, bool) (*config.ProfileConfig, error)
 	getenv               func(string) string
+	readTokenFile        func(string) (string, error)
 	newCache             func(time.Duration) (processCredentialCache, error)
 	getCredentials       func(context.Context, RequestOptions) (*config.AssumeRoleResult, error)
 }
@@ -28,6 +29,7 @@ func newProcessCredentialDependencies() processCredentialDependencies {
 	return processCredentialDependencies{
 		resolveSourceProfile: config.ResolveSourceProfile,
 		getenv:               os.Getenv,
+		readTokenFile:        readOIDCTokenFile,
 		newCache: func(sessionDuration time.Duration) (processCredentialCache, error) {
 			return credentialcache.New(sessionDuration)
 		},
@@ -67,7 +69,19 @@ func getProcessCredentials(ctx context.Context, options ProcessRequestOptions, d
 	if err != nil {
 		return nil, err
 	}
-	cacheKey, err := credentialcache.Key(options.ProfileName, effectiveConfig, options.SessionDuration, dependencies.getenv("RADOSGW_OIDC_TOKEN"))
+	normalizedConfig, err := effectiveConfig.Normalize()
+	if err != nil {
+		return nil, err
+	}
+	oidcToken := ""
+	if normalizedConfig.RadosGWOIDCAuthType == config.AuthTypeToken {
+		tokenSource, err := resolveOIDCToken(normalizedConfig.EffectiveTokenFile(), dependencies.getenv, dependencies.readTokenFile)
+		if err != nil {
+			return nil, err
+		}
+		oidcToken = tokenSource.token
+	}
+	cacheKey, err := credentialcache.Key(options.ProfileName, normalizedConfig, options.SessionDuration, oidcToken)
 	if err != nil {
 		return nil, err
 	}

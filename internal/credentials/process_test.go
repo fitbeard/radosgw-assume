@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -217,6 +218,99 @@ func TestGetProcessCredentialsUsesDefaultCache(t *testing.T) {
 	}
 	if !strings.Contains(output.String(), "# Using cached credentials for profile: profile") {
 		t.Errorf("output = %q, want cache hit message", output.String())
+	}
+}
+
+func TestGetProcessCredentialsInvalidatesCacheOnTokenFileRotation(t *testing.T) {
+	cacheRoot := t.TempDir()
+	t.Setenv("HOME", cacheRoot)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(cacheRoot, "cache"))
+	t.Setenv("RADOSGW_OIDC_TOKEN", "")
+	t.Setenv("RADOSGW_OIDC_TOKEN_FILE", "")
+
+	tokenFile := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(tokenFile, []byte("projected-token-v1\n"), 0o600); err != nil {
+		t.Fatalf("write initial token: %v", err)
+	}
+
+	profile := &config.ProfileConfig{
+		EndpointURL:          "https://storage.example.com",
+		RadosGWOIDCAuthType:  config.AuthTypeToken,
+		WebIdentityTokenFile: tokenFile,
+		RoleArn:              "arn:aws:iam::123456789012:role/K8sRole",
+		RoleSessionName:      "k8s-session",
+	}
+
+	retrievals := 0
+	dependencies := newProcessCredentialDependencies()
+	dependencies.getCredentials = func(_ context.Context, _ RequestOptions) (*config.AssumeRoleResult, error) {
+		retrievals++
+		result := processTestResult()
+		result.AccessKeyID = "access-key-" + string(rune('0'+retrievals))
+		result.Expiration = time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+		return result, nil
+	}
+
+	request := ProcessRequestOptions{RequestOptions: RequestOptions{
+		ProfileName:     "k8s",
+		ProfileConfig:   profile,
+		SessionDuration: time.Hour,
+		Output:          io.Discard,
+	}}
+
+	first, err := getProcessCredentials(t.Context(), request, dependencies)
+	if err != nil {
+		t.Fatalf("first getProcessCredentials() error = %v", err)
+	}
+	second, err := getProcessCredentials(t.Context(), request, dependencies)
+	if err != nil {
+		t.Fatalf("second getProcessCredentials() error = %v", err)
+	}
+	if retrievals != 1 || second.AccessKeyID != first.AccessKeyID {
+		t.Fatalf("expected cache hit before token rotation: retrievals=%d, keys=(%q, %q)", retrievals, first.AccessKeyID, second.AccessKeyID)
+	}
+
+	if err := os.WriteFile(tokenFile, []byte("projected-token-v2\n"), 0o600); err != nil {
+		t.Fatalf("rotate token: %v", err)
+	}
+
+	third, err := getProcessCredentials(t.Context(), request, dependencies)
+	if err != nil {
+		t.Fatalf("third getProcessCredentials() error = %v", err)
+	}
+	if retrievals != 2 || third.AccessKeyID == first.AccessKeyID {
+		t.Fatalf("expected cache miss after token rotation: retrievals=%d, keys=(%q, %q)", retrievals, first.AccessKeyID, third.AccessKeyID)
+	}
+}
+
+func TestGetProcessCredentialsTokenFileConflictError(t *testing.T) {
+	dependencies := processTestDependencies(t)
+	dependencies.resolveSourceProfile = func(profile *config.ProfileConfig, _ *ini.File, _ bool) (*config.ProfileConfig, error) {
+		return profile, nil
+	}
+	dependencies.getenv = func(key string) string {
+		switch key {
+		case "RADOSGW_OIDC_TOKEN":
+			return "direct-token"
+		case "RADOSGW_OIDC_TOKEN_FILE":
+			return "/var/run/token"
+		default:
+			return ""
+		}
+	}
+
+	_, err := getProcessCredentials(t.Context(), ProcessRequestOptions{RequestOptions: RequestOptions{
+		ProfileName: "token-profile",
+		ProfileConfig: &config.ProfileConfig{
+			EndpointURL:         "https://storage.example.com",
+			RadosGWOIDCAuthType: config.AuthTypeToken,
+			RoleArn:             "arn:role",
+		},
+		SessionDuration: time.Hour,
+		Output:          &bytes.Buffer{},
+	}}, dependencies)
+	if err == nil || !strings.Contains(err.Error(), "cannot be used together") {
+		t.Errorf("getProcessCredentials() error = %v, want token conflict error", err)
 	}
 }
 

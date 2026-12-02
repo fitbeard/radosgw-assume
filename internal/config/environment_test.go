@@ -12,6 +12,7 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 		wantErr         bool
 		wantURL         string
 		wantAuthType    AuthType
+		wantTokenFile   string
 		wantScope       string
 		wantPKCEMethod  PKCEMethod
 		wantSSLVerify   SSLVerification
@@ -156,6 +157,30 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			wantErrContain: "radosgw_ssl_verify",
 		},
 		{
+			name: "token auth type with token file",
+			envVars: map[string]string{
+				"AWS_ENDPOINT_URL":        "https://test.example.com",
+				"RADOSGW_OIDC_AUTH_TYPE":  "token",
+				"RADOSGW_OIDC_TOKEN_FILE": "/var/run/secrets/kubernetes.io/serviceaccount/token",
+			},
+			wantErr:       false,
+			wantURL:       "https://test.example.com",
+			wantAuthType:  AuthTypeToken,
+			wantTokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token",
+			wantSSLVerify: SSLVerificationTrue,
+		},
+		{
+			name: "token auth rejects both token and token file",
+			envVars: map[string]string{
+				"AWS_ENDPOINT_URL":        "https://test.example.com",
+				"RADOSGW_OIDC_AUTH_TYPE":  "token",
+				"RADOSGW_OIDC_TOKEN":      "direct-token",
+				"RADOSGW_OIDC_TOKEN_FILE": "/var/run/secrets/token",
+			},
+			wantErr:        true,
+			wantErrContain: "cannot be used together",
+		},
+		{
 			name: "invalid role session name",
 			envVars: map[string]string{
 				"AWS_ENDPOINT_URL":          "https://test.example.com",
@@ -175,6 +200,8 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 				"RADOSGW_OIDC_PROVIDER",
 				"RADOSGW_OIDC_CLIENT_ID",
 				"RADOSGW_OIDC_AUTH_TYPE",
+				"RADOSGW_OIDC_TOKEN",
+				"RADOSGW_OIDC_TOKEN_FILE",
 				"RADOSGW_OIDC_SCOPE",
 				"RADOSGW_OIDC_PKCE_METHOD",
 				"RADOSGW_SSL_VERIFY",
@@ -210,6 +237,9 @@ func TestGetProfileConfigFromEnv(t *testing.T) {
 			}
 			if profileConfig.RadosGWOIDCAuthType != test.wantAuthType {
 				t.Errorf("GetProfileConfigFromEnv() auth_type = %v, want %v", profileConfig.RadosGWOIDCAuthType, test.wantAuthType)
+			}
+			if profileConfig.EffectiveTokenFile() != test.wantTokenFile {
+				t.Errorf("GetProfileConfigFromEnv() token_file = %q, want %q", profileConfig.EffectiveTokenFile(), test.wantTokenFile)
 			}
 			if profileConfig.RadosGWOIDCScope != test.wantScope {
 				t.Errorf("GetProfileConfigFromEnv() scope = %v, want %v", profileConfig.RadosGWOIDCScope, test.wantScope)

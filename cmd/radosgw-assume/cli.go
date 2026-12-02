@@ -161,9 +161,9 @@ func credentialEnvironment(environment []string, result *config.AssumeRoleResult
 		overrides = append(overrides, "AWS_CA_BUNDLE="+result.CABundle)
 	}
 
-	// The OIDC token is only needed to obtain temporary credentials and must not
-	// be exposed to the executed command.
-	return environmentWithOverrides(environment, overrides, "RADOSGW_OIDC_TOKEN")
+	// The OIDC token and token file path are only needed to obtain temporary
+	// credentials and must not be exposed to the executed command.
+	return environmentWithOverrides(environment, overrides, "RADOSGW_OIDC_TOKEN", "RADOSGW_OIDC_TOKEN_FILE")
 }
 
 func shellEnvironment(environment []string, result *config.AssumeRoleResult) []string {

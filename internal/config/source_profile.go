@@ -90,6 +90,13 @@ func mergeProfileConfigs(sourceConfig, profileConfig *ProfileConfig) *ProfileCon
 	if profileConfig.RadosGWOIDCAuthType != "" {
 		mergedConfig.RadosGWOIDCAuthType = profileConfig.RadosGWOIDCAuthType
 	}
+	if profileConfig.RadosGWOIDCTokenFile != "" {
+		mergedConfig.RadosGWOIDCTokenFile = profileConfig.RadosGWOIDCTokenFile
+		mergedConfig.WebIdentityTokenFile = ""
+	} else if profileConfig.WebIdentityTokenFile != "" {
+		mergedConfig.WebIdentityTokenFile = profileConfig.WebIdentityTokenFile
+		mergedConfig.RadosGWOIDCTokenFile = ""
+	}
 	if profileConfig.RadosGWOIDCScope != "" {
 		mergedConfig.RadosGWOIDCScope = profileConfig.RadosGWOIDCScope
 	}

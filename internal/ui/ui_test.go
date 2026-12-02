@@ -73,6 +73,7 @@ func TestFprintUsageRequiresProfileFlag(t *testing.T) {
 		"source <(radosgw-assume)",
 		"radosgw-assume --show-credentials -p myprofile",
 		"radosgw-assume --show-credentials --env",
+		"RADOSGW_OIDC_TOKEN_FILE",
 		"Direct terminal credential exports are skipped",
 	} {
 		if !strings.Contains(output.String(), want) {

@@ -267,8 +267,7 @@ data:
     #!/bin/bash
     #
     export DATE=`date +%Y-%m-%d-%H-%M-%S`
-    export RADOSGW_OIDC_TOKEN=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
-    export VAULT_TOKEN=$(vault write -field=token auth/kubernetes/$K8S_CLUSTER/login role=vault-backup jwt=$RADOSGW_OIDC_TOKEN)
+    export VAULT_TOKEN=$(vault write -field=token auth/kubernetes/$K8S_CLUSTER/login role=vault-backup jwt="$(cat "$RADOSGW_OIDC_TOKEN_FILE")")
     vault operator raft snapshot save /tmp/vaultsnapshot-$DATE.snap
     eval "$(radosgw-assume -e)"
     aws s3 cp /tmp/vaultsnapshot-$DATE.snap s3://$S3_BUCKET/
@@ -304,6 +303,8 @@ spec:
                 value: https://storage.example.com
               - name: RADOSGW_OIDC_AUTH_TYPE
                 value: token
+              - name: RADOSGW_OIDC_TOKEN_FILE
+                value: /var/run/secrets/kubernetes.io/serviceaccount/token
               - name: RADOSGW_ROLE_ARN
                 value: "arn:aws:iam:::role/examples/KubernetesVaultBackup"
             volumeMounts:

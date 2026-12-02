@@ -144,6 +144,14 @@ func TestProfileConfigNormalizeErrors(t *testing.T) {
 		{name: "PKCE method", profile: &ProfileConfig{RadosGWOIDCPKCEMethod: "s256"}, wantContain: "radosgw_oidc_pkce_method"},
 		{name: "SSL verification", profile: &ProfileConfig{RadosGWSSLVerify: "yes"}, wantContain: "radosgw_ssl_verify"},
 		{name: "role session name", profile: &ProfileConfig{RoleSessionName: "bad_session"}, wantContain: "role_session_name"},
+		{
+			name: "conflicting token files",
+			profile: &ProfileConfig{
+				RadosGWOIDCTokenFile: "/var/run/token-a",
+				WebIdentityTokenFile: "/var/run/token-b",
+			},
+			wantContain: "cannot set both radosgw_oidc_token_file and web_identity_token_file",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			result, err := test.profile.Normalize()
@@ -183,5 +191,63 @@ role_arn = arn:aws:iam::123456789012:role/TestRole
 	}
 	if profile.RadosGWSSLVerify != SSLVerification("false") {
 		t.Errorf("SSL verification = %q, want false", profile.RadosGWSSLVerify)
+	}
+}
+
+func TestProfileConfigTokenFileAliases(t *testing.T) {
+	if got := (*ProfileConfig)(nil).EffectiveTokenFile(); got != "" {
+		t.Errorf("nil.EffectiveTokenFile() = %q, want empty", got)
+	}
+
+	for _, test := range []struct {
+		name    string
+		iniText string
+		want    string
+	}{
+		{
+			name: "radosgw_oidc_token_file",
+			iniText: `[profile token]
+endpoint_url = https://storage.example.com
+radosgw_oidc_auth_type = token
+radosgw_oidc_token_file = /var/run/secrets/radosgw/token
+role_arn = arn:aws:iam::123456789012:role/TestRole
+`,
+			want: "/var/run/secrets/radosgw/token",
+		},
+		{
+			name: "web_identity_token_file",
+			iniText: `[profile token]
+endpoint_url = https://storage.example.com
+radosgw_oidc_auth_type = token
+web_identity_token_file = /var/run/secrets/kubernetes.io/serviceaccount/token
+role_arn = arn:aws:iam::123456789012:role/TestRole
+`,
+			want: "/var/run/secrets/kubernetes.io/serviceaccount/token",
+		},
+		{
+			name: "identical aliases allowed",
+			iniText: `[profile token]
+endpoint_url = https://storage.example.com
+radosgw_oidc_auth_type = token
+radosgw_oidc_token_file = /var/run/secrets/token
+web_identity_token_file = /var/run/secrets/token
+role_arn = arn:aws:iam::123456789012:role/TestRole
+`,
+			want: "/var/run/secrets/token",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			awsConfig, err := ini.Load([]byte(test.iniText))
+			if err != nil {
+				t.Fatalf("ini.Load() error = %v", err)
+			}
+			profile, err := GetProfileConfig("token", awsConfig)
+			if err != nil {
+				t.Fatalf("GetProfileConfig() error = %v", err)
+			}
+			if got := profile.EffectiveTokenFile(); got != test.want {
+				t.Errorf("EffectiveTokenFile() = %q, want %q", got, test.want)
+			}
+		})
 	}
 }

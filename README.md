@@ -174,7 +174,8 @@ Environment Variables (when using -e/--env):
   RADOSGW_ROLE_ARN           - Role ARN to assume (required)
   RADOSGW_ROLE_SESSION_NAME  - Role session name (optional, default: radosgw-assume-TIMESTAMP)
   RADOSGW_OIDC_AUTH_TYPE     - Auth type: device|browser|token (optional, default: device)
-  RADOSGW_OIDC_TOKEN         - Pre-existing OIDC token (required for token auth type)
+  RADOSGW_OIDC_TOKEN         - Pre-existing OIDC token (for token auth type)
+  RADOSGW_OIDC_TOKEN_FILE    - Path to file containing an OIDC token (for token auth type)
   RADOSGW_OIDC_SCOPE         - OIDC scope (optional, default: openid, ignored for token auth)
   RADOSGW_OIDC_PKCE_METHOD   - PKCE method: S256|plain (optional, default: S256)
   RADOSGW_SSL_VERIFY         - SSL verification: true|false|1|0 (optional, default: true)
@@ -376,9 +377,15 @@ radosgw_oidc_pkce_method = S256
 radosgw_ssl_verify       = false
 role_arn                 = arn:aws:iam:::role/examples/KeycloakExample
 role_session_name        = my-custom-session
+
+[profile workload-token]
+endpoint_url            = https://storage.example.com
+radosgw_oidc_auth_type  = token
+web_identity_token_file = /var/run/secrets/kubernetes.io/serviceaccount/token
+role_arn                = arn:aws:iam:::role/examples/KubernetesExample
 ```
 
-`radosgw_oidc_provider` is the provider's issuer URL, not an authorization or token endpoint. For browser and device authentication, `radosgw-assume` loads `${issuer}/.well-known/openid-configuration`, verifies that the returned issuer matches, and uses the advertised endpoints. Browser authentication requires `authorization_endpoint` and `token_endpoint`; device authentication additionally requires `device_authorization_endpoint`. Token-based authentication does not perform discovery.
+`radosgw_oidc_provider` is the provider's issuer URL, not an authorization or token endpoint. For browser and device authentication, `radosgw-assume` loads `${issuer}/.well-known/openid-configuration`, verifies that the returned issuer matches, and uses the advertised endpoints. Browser authentication requires `authorization_endpoint` and `token_endpoint`; device authentication additionally requires `device_authorization_endpoint`. Token-based authentication does not perform discovery and reads the token from `RADOSGW_OIDC_TOKEN`, `RADOSGW_OIDC_TOKEN_FILE`, or a profile `radosgw_oidc_token_file` / `web_identity_token_file` path (re-read on each invocation so rotated tokens such as Kubernetes projected service account tokens automatically invalidate cached `credential-process` credentials).
 
 ## RadosGW and OIDC Provider Setup
 
@@ -398,6 +405,7 @@ export RADOSGW_OIDC_CLIENT_ID="rgw-client-public"
 export RADOSGW_ROLE_ARN="arn:aws:iam:::role/examples/KeycloakExample"
 export RADOSGW_ROLE_SESSION_NAME="my-session" # Optional
 export RADOSGW_OIDC_AUTH_TYPE="device"        # device|browser|token
+export RADOSGW_OIDC_TOKEN_FILE="/path/to/jwt" # Optional: token file for auth_type=token (instead of RADOSGW_OIDC_TOKEN)
 export RADOSGW_OIDC_SCOPE="openid"            # Optional
 export RADOSGW_OIDC_PKCE_METHOD="S256"        # Optional: S256 (default) or plain
 export RADOSGW_SSL_VERIFY="true"              # Optional
