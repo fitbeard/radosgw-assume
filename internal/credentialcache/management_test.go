@@ -261,3 +261,134 @@ func TestStoreInspectReadOnlyDirectory(t *testing.T) {
 		})
 	}
 }
+
+func TestStoreInspectReturnsSortedEntryMetadata(t *testing.T) {
+	now := time.Date(2030, time.January, 1, 0, 0, 0, 0, time.UTC)
+	directory := filepath.Join(t.TempDir(), "credentials-v1")
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		t.Fatalf("create cache directory: %v", err)
+	}
+
+	prod := testResult(now.Add(2 * time.Hour))
+	prod.ProfileName = "prod"
+	dev := testResult(now.Add(30 * time.Minute))
+	dev.ProfileName = "dev"
+	expired := testResult(now.Add(-5 * time.Minute))
+	expired.ProfileName = "alpha"
+
+	writeRecord(t, directory, numberedKey(1), cacheRecord{Version: cacheVersion, Credentials: *prod})
+	writeRecord(t, directory, numberedKey(2), cacheRecord{Version: cacheVersion, Credentials: *expired})
+	writeRecord(t, directory, numberedKey(3), cacheRecord{Version: cacheVersion, Credentials: *dev})
+
+	store := newStore(directory, func() time.Time { return now }, 0)
+	summary, err := store.inspect()
+	if err != nil {
+		t.Fatalf("inspect() error = %v", err)
+	}
+	if len(summary.Entries) != 3 {
+		t.Fatalf("len(Entries) = %d, want 3", len(summary.Entries))
+	}
+
+	// Valid entries sorted by profile name first, then expired entries.
+	if summary.Entries[0].ProfileName != "dev" || summary.Entries[0].Expired || summary.Entries[0].Remaining != 30*time.Minute {
+		t.Errorf("Entries[0] = %+v, want valid dev with 30m remaining", summary.Entries[0])
+	}
+	if summary.Entries[1].ProfileName != "prod" || summary.Entries[1].Expired || summary.Entries[1].Remaining != 2*time.Hour {
+		t.Errorf("Entries[1] = %+v, want valid prod with 2h remaining", summary.Entries[1])
+	}
+	if summary.Entries[2].ProfileName != "alpha" || !summary.Entries[2].Expired || summary.Entries[2].Remaining != 0 {
+		t.Errorf("Entries[2] = %+v, want expired alpha with 0 remaining", summary.Entries[2])
+	}
+}
+
+func TestStoreClearProfileRemovesOnlyTargetProfile(t *testing.T) {
+	now := time.Date(2030, time.January, 1, 0, 0, 0, 0, time.UTC)
+	directory := filepath.Join(t.TempDir(), "credentials-v1")
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		t.Fatalf("create cache directory: %v", err)
+	}
+
+	devKey1 := numberedKey(1)
+	devKey2 := numberedKey(2)
+	prodKey := numberedKey(3)
+
+	devResult1 := testResult(now.Add(time.Hour))
+	devResult1.ProfileName = "dev"
+	devResult2 := testResult(now.Add(2 * time.Hour))
+	devResult2.ProfileName = "dev"
+	prodResult := testResult(now.Add(time.Hour))
+	prodResult.ProfileName = "prod"
+
+	writeRecord(t, directory, devKey1, cacheRecord{Version: cacheVersion, Credentials: *devResult1})
+	writeRecord(t, directory, devKey2, cacheRecord{Version: cacheVersion, Credentials: *devResult2})
+	writeRecord(t, directory, prodKey, cacheRecord{Version: cacheVersion, Credentials: *prodResult})
+	for _, key := range []string{devKey1, devKey2, prodKey} {
+		if err := os.WriteFile(filepath.Join(directory, key+".lock"), nil, 0o600); err != nil {
+			t.Fatalf("write lock file: %v", err)
+		}
+	}
+
+	store := newStore(directory, func() time.Time { return now }, 0)
+	result, err := store.clearProfile("dev")
+	if err != nil {
+		t.Fatalf("clearProfile(dev) error = %v", err)
+	}
+	if result.Removed != 2 {
+		t.Errorf("clearProfile(dev) removed = %d, want 2", result.Removed)
+	}
+
+	for _, removed := range []string{devKey1 + ".json", devKey1 + ".lock", devKey2 + ".json", devKey2 + ".lock"} {
+		if _, err := os.Stat(filepath.Join(directory, removed)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("expected %s to be removed, stat err = %v", removed, err)
+		}
+	}
+	for _, kept := range []string{prodKey + ".json", prodKey + ".lock"} {
+		if _, err := os.Stat(filepath.Join(directory, kept)); err != nil {
+			t.Errorf("expected %s to be preserved, stat err = %v", kept, err)
+		}
+	}
+
+	if _, err := ClearProfile(""); err == nil {
+		t.Error("ClearProfile(\"\") expected error")
+	}
+}
+
+func TestDefaultClearProfile(t *testing.T) {
+	cacheRoot := t.TempDir()
+	t.Setenv("HOME", cacheRoot)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(cacheRoot, "cache"))
+	store, err := New(time.Hour)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	now := time.Now()
+	if _, _, err := store.GetOrRetrieve(t.Context(), numberedKey(1), func() (*config.AssumeRoleResult, error) {
+		r := testResult(now.Add(time.Hour))
+		r.ProfileName = "dev"
+		return r, nil
+	}); err != nil {
+		t.Fatalf("populate dev cache: %v", err)
+	}
+	if _, _, err := store.GetOrRetrieve(t.Context(), numberedKey(2), func() (*config.AssumeRoleResult, error) {
+		r := testResult(now.Add(time.Hour))
+		r.ProfileName = "prod"
+		return r, nil
+	}); err != nil {
+		t.Fatalf("populate prod cache: %v", err)
+	}
+
+	cleared, err := ClearProfile("dev")
+	if err != nil {
+		t.Fatalf("ClearProfile(dev) error = %v", err)
+	}
+	if cleared.Removed != 1 {
+		t.Errorf("ClearProfile(dev) removed = %d, want 1", cleared.Removed)
+	}
+	summary, err := Inspect()
+	if err != nil {
+		t.Fatalf("Inspect() error = %v", err)
+	}
+	if summary.Valid != 1 || len(summary.Entries) != 1 || summary.Entries[0].ProfileName != "prod" {
+		t.Errorf("Inspect() after ClearProfile(dev) = %+v, want only prod remaining", summary)
+	}
+}

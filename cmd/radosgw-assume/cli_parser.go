@@ -331,32 +331,61 @@ func validateScopedOptions(options cliOptions) error {
 
 func parseCacheArguments(program string, args []string) (cliOptions, error) {
 	options := newCLIOptions(actionRun)
-	if len(args) == 1 {
-		switch args[0] {
-		case "status":
-			options.action = actionCacheStatus
-			return options, nil
-		case "clear":
-			options.action = actionCacheClear
-			return options, nil
-		case "-h", "--help":
-			options.action = actionHelp
-			return options, nil
-		}
-	}
-	if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") {
-		if args[0] == "status" || args[0] == "clear" {
-			options.action = actionHelp
-			return options, nil
-		}
-	}
 	if len(args) == 0 {
 		return cliOptions{}, fmt.Errorf("cache requires 'status' or 'clear'\nUsage: %s cache <status|clear>", program)
 	}
-	if args[0] != "status" && args[0] != "clear" {
+	switch args[0] {
+	case "-h", "--help":
+		if len(args) == 1 {
+			options.action = actionHelp
+			return options, nil
+		}
+		return cliOptions{}, fmt.Errorf("unexpected cache argument '%s'\nUsage: %s cache <status|clear>", args[1], program)
+	case "status":
+		if len(args) == 1 {
+			options.action = actionCacheStatus
+			return options, nil
+		}
+		if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") {
+			options.action = actionHelp
+			return options, nil
+		}
+		return cliOptions{}, fmt.Errorf("unexpected cache argument '%s'\nUsage: %s cache status", args[1], program)
+	case "clear":
+		return parseCacheClearArguments(program, args[1:])
+	default:
 		return cliOptions{}, fmt.Errorf("unknown cache command '%s'\nUsage: %s cache <status|clear>", args[0], program)
 	}
-	return cliOptions{}, fmt.Errorf("unexpected cache argument '%s'\nUsage: %s cache %s", args[1], program, args[0])
+}
+
+func parseCacheClearArguments(program string, args []string) (cliOptions, error) {
+	options := newCLIOptions(actionCacheClear)
+	for index := 0; index < len(args); index++ {
+		flagName, inlineValue, hasInlineValue := splitOptionArgument(args[index])
+		switch flagName {
+		case "-h", "--help":
+			if hasInlineValue {
+				return cliOptions{}, unexpectedOptionValueError(flagName)
+			}
+			options.action = actionHelp
+			return options, nil
+		case "-p", "--profile":
+			if options.profileName != "" {
+				return cliOptions{}, fmt.Errorf("profile flag specified more than once\nUsage: %s cache clear [-p PROFILE]", program)
+			}
+			profileName, ok := optionValue(args, &index, inlineValue, hasInlineValue, true)
+			if !ok {
+				return cliOptions{}, fmt.Errorf("profile flag requires a value\nUsage: %s cache clear [-p PROFILE]", program)
+			}
+			if profileName == "" {
+				return cliOptions{}, fmt.Errorf("profile name cannot be empty")
+			}
+			options.profileName = profileName
+		default:
+			return cliOptions{}, fmt.Errorf("unexpected cache argument '%s'\nUsage: %s cache clear", args[index], program)
+		}
+	}
+	return options, nil
 }
 
 func newCLIOptions(action cliAction) cliOptions {

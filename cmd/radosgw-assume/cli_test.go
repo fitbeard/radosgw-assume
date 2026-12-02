@@ -62,6 +62,38 @@ func TestCLIRunnerCacheActions(t *testing.T) {
 			wantOutput: []string{"Credential cache: /cache/credentials-v1", "Entries: 0"},
 		},
 		{
+			name: "status with entry details",
+			args: []string{"cache", "status"},
+			configure: func(runner *cliRunner) {
+				runner.inspectCache = func() (credentialcache.Summary, error) {
+					return credentialcache.Summary{
+						Directory: "/cache/credentials-v1",
+						Valid:     1,
+						Expired:   1,
+						Entries: []credentialcache.EntrySummary{
+							{
+								ProfileName: "prod",
+								EndpointURL: "https://storage.example.com",
+								Expiration:  time.Date(2030, time.January, 1, 0, 45, 0, 0, time.UTC),
+								Remaining:   45 * time.Minute,
+							},
+							{
+								ProfileName: "staging",
+								EndpointURL: "https://staging.example.com",
+								Expiration:  time.Date(2029, time.December, 31, 23, 55, 0, 0, time.UTC),
+								Expired:     true,
+							},
+						},
+					}, nil
+				}
+			},
+			wantOutput: []string{
+				"Cached profiles:",
+				"prod: valid (expires in 45m, 2030-01-01T00:45:00Z) [https://storage.example.com]",
+				"staging: expired (at 2029-12-31T23:55:00Z) [https://staging.example.com]",
+			},
+		},
+		{
 			name: "clear",
 			args: []string{"cache", "clear"},
 			configure: func(runner *cliRunner) {
@@ -70,6 +102,19 @@ func TestCLIRunnerCacheActions(t *testing.T) {
 				}
 			},
 			wantOutput: []string{"Cleared 3 credential cache entries from /cache/credentials-v1"},
+		},
+		{
+			name: "clear profile",
+			args: []string{"cache", "clear", "-p", "prod"},
+			configure: func(runner *cliRunner) {
+				runner.clearCacheProfile = func(profileName string) (credentialcache.ClearResult, error) {
+					if profileName != "prod" {
+						t.Errorf("clearCacheProfile() profile = %q, want prod", profileName)
+					}
+					return credentialcache.ClearResult{Directory: "/cache/credentials-v1", Removed: 2}, nil
+				}
+			},
+			wantOutput: []string{"Cleared 2 credential cache entries for profile 'prod' from /cache/credentials-v1"},
 		},
 	}
 
@@ -118,6 +163,16 @@ func TestCLIRunnerCacheErrors(t *testing.T) {
 				}
 			},
 			want: "Error clearing credential cache: clear failure",
+		},
+		{
+			name: "clear profile",
+			args: []string{"cache", "clear", "-p", "prod"},
+			configure: func(runner *cliRunner) {
+				runner.clearCacheProfile = func(string) (credentialcache.ClearResult, error) {
+					return credentialcache.ClearResult{}, errors.New("profile clear failure")
+				}
+			},
+			want: "Error clearing credential cache: profile clear failure",
 		},
 	}
 
@@ -1062,6 +1117,10 @@ func newTestCLIRunner(t *testing.T) (*cliRunner, *bytes.Buffer, *bytes.Buffer) {
 		},
 		clearCache: func() (credentialcache.ClearResult, error) {
 			t.Fatal("unexpected clearCache() call")
+			return credentialcache.ClearResult{}, nil
+		},
+		clearCacheProfile: func(string) (credentialcache.ClearResult, error) {
+			t.Fatal("unexpected clearCacheProfile() call")
 			return credentialcache.ClearResult{}, nil
 		},
 		openTerminal: func() (io.WriteCloser, error) {

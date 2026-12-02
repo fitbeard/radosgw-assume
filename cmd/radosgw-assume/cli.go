@@ -35,6 +35,7 @@ type cliRunner struct {
 	getProcessCredentials func(context.Context, credentials.ProcessRequestOptions) (*config.AssumeRoleResult, error)
 	inspectCache          func() (credentialcache.Summary, error)
 	clearCache            func() (credentialcache.ClearResult, error)
+	clearCacheProfile     func(string) (credentialcache.ClearResult, error)
 	openTerminal          func() (io.WriteCloser, error)
 	getenv                func(string) string
 	environ               func() []string
@@ -57,6 +58,7 @@ func newCLIRunner(stdout, stderr io.Writer) *cliRunner {
 		getProcessCredentials:  credentials.GetProcessCredentials,
 		inspectCache:           credentialcache.Inspect,
 		clearCache:             credentialcache.Clear,
+		clearCacheProfile:      credentialcache.ClearProfile,
 		openTerminal:           openControllingTerminal,
 		getenv:                 os.Getenv,
 		environ:                os.Environ,

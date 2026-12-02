@@ -203,6 +203,16 @@ func TestParseCLIArguments(t *testing.T) {
 			want: cliOptions{action: actionCacheClear, sessionDuration: time.Hour},
 		},
 		{
+			name: "cache clear with profile",
+			args: []string{"cache", "clear", "-p", "prod"},
+			want: cliOptions{action: actionCacheClear, profileName: "prod", sessionDuration: time.Hour},
+		},
+		{
+			name: "cache clear with inline profile",
+			args: []string{"cache", "clear", "--profile=prod"},
+			want: cliOptions{action: actionCacheClear, profileName: "prod", sessionDuration: time.Hour},
+		},
+		{
 			name: "cache help",
 			args: []string{"cache", "--help"},
 			want: cliOptions{action: actionHelp, sessionDuration: time.Hour},
@@ -235,6 +245,9 @@ func TestParseCLIArgumentsErrors(t *testing.T) {
 	}{
 		{name: "duration value missing", args: []string{"--duration"}, wantMessage: "duration flag requires a value\nUsage: custom-name -d 1h [-p PROFILE]"},
 		{name: "qr flag rejects inline value", args: []string{"--qr=true"}, wantMessage: "flag '--qr' does not accept a value"},
+		{name: "cache clear missing profile value", args: []string{"cache", "clear", "-p"}, wantMessage: "profile flag requires a value"},
+		{name: "cache clear empty profile value", args: []string{"cache", "clear", "--profile="}, wantMessage: "profile name cannot be empty"},
+		{name: "cache clear duplicate profile", args: []string{"cache", "clear", "-p", "a", "-p", "b"}, wantMessage: "profile flag specified more than once"},
 		{name: "duration malformed", args: []string{"--duration", "tomorrow"}, wantMessage: "invalid duration 'tomorrow'"},
 		{name: "duration too short", args: []string{"--duration", "1m"}, wantMessage: "duration cannot be less than 15 minutes"},
 		{name: "session value missing", args: []string{"--session"}, wantMessage: "session name flag requires a value\nUsage: custom-name -s my-session [-p PROFILE]"},
