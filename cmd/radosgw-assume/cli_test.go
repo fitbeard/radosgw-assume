@@ -1080,6 +1080,38 @@ func newTestCLIRunner(t *testing.T) (*cliRunner, *bytes.Buffer, *bytes.Buffer) {
 	return runner, stdout, stderr
 }
 
+func TestCLIRunnerQRFlagEnablesDeviceQR(t *testing.T) {
+	runner, stdout, stderr := newTestCLIRunner(t)
+	awsConfig := ini.Empty()
+	runner.loadAWSConfig = func() (*ini.File, error) { return awsConfig, nil }
+	runner.getProfile = func(profileName string, _ *ini.File) (*config.ProfileConfig, error) {
+		if profileName != "device" {
+			t.Errorf("profile = %q, want device", profileName)
+		}
+		return &config.ProfileConfig{
+			EndpointURL:         "https://storage.example.com",
+			RoleArn:             "arn:aws:iam::123456789012:role/TestRole",
+			RadosGWOIDCDeviceQR: config.DeviceQRFalse,
+		}, nil
+	}
+	var gotDeviceQR config.DeviceQR
+	runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+		gotDeviceQR = options.ProfileConfig.RadosGWOIDCDeviceQR
+		return testAssumeRoleResult(options.ProfileName), nil
+	}
+
+	exitCode := runner.run("radosgw-assume", []string{"-p", "device", "--qr"})
+	if exitCode != 0 {
+		t.Fatalf("run() exitCode = %d, want 0 (stderr=%q)", exitCode, stderr.String())
+	}
+	if gotDeviceQR != config.DeviceQRTrue {
+		t.Errorf("ProfileConfig.RadosGWOIDCDeviceQR = %q, want %q", gotDeviceQR, config.DeviceQRTrue)
+	}
+	if !strings.Contains(stdout.String(), "export AWS_ACCESS_KEY_ID=") {
+		t.Errorf("stdout = %q, want credential exports", stdout.String())
+	}
+}
+
 func testAssumeRoleResult(profileName string) *config.AssumeRoleResult {
 	return &config.AssumeRoleResult{
 		AccessKeyID:     "access-key",

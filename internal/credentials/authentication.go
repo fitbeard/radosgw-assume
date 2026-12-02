@@ -50,6 +50,7 @@ func oidcOptions(resolvedConfig *resolvedCredentialConfig, verboseMode bool) aut
 		CABundle:     resolvedConfig.caBundle,
 		CallbackPort: resolvedConfig.callbackPort,
 		AuthTimeout:  resolvedConfig.authTimeout,
+		DeviceQR:     resolvedConfig.deviceQR,
 		Verbose:      verboseMode,
 	}
 }

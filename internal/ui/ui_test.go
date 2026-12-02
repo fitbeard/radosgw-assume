@@ -61,6 +61,7 @@ func TestFprintUsageRequiresProfileFlag(t *testing.T) {
 		"cache clear               Remove cached temporary credentials",
 		"--no-cache            Bypass the credential-process cache",
 		"--show-credentials    Allow credential exports to be printed to a terminal",
+		"--qr                  Display a QR code during device authentication",
 		"--no-prompt",
 		"radosgw-assume exec -p myprofile -- aws s3 ls",
 		"radosgw-assume shell -p myprofile",
@@ -76,6 +77,7 @@ func TestFprintUsageRequiresProfileFlag(t *testing.T) {
 		"RADOSGW_OIDC_TOKEN_FILE",
 		"RADOSGW_OIDC_CALLBACK_PORT",
 		"RADOSGW_OIDC_AUTH_TIMEOUT",
+		"RADOSGW_OIDC_DEVICE_QR",
 		"Direct terminal credential exports are skipped",
 	} {
 		if !strings.Contains(output.String(), want) {

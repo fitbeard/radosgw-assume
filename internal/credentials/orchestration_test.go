@@ -56,6 +56,7 @@ func TestGetCredentials_AuthFlows(t *testing.T) {
 				RadosGWOIDCPKCEMethod:   "plain",
 				RadosGWOIDCCallbackPort: "9400",
 				RadosGWOIDCAuthTimeout:  "2m",
+				RadosGWOIDCDeviceQR:     config.DeviceQRTrue,
 				RadosGWSSLVerify:        "false",
 			}
 
@@ -486,6 +487,9 @@ func assertAuthenticationOptions(t *testing.T, options auth.OIDCOptions) {
 	}
 	if options.AuthTimeout != 2*time.Minute {
 		t.Errorf("authenticate() auth timeout = %v, want 2m", options.AuthTimeout)
+	}
+	if !options.DeviceQR {
+		t.Error("authenticate() device QR = false, want true")
 	}
 	if options.SSLVerify {
 		t.Error("authenticate() SSL verification = true, want false")

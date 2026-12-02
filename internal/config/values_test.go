@@ -163,6 +163,11 @@ func TestProfileConfigNormalizeErrors(t *testing.T) {
 			profile:     &ProfileConfig{RadosGWOIDCAuthTimeout: "0s"},
 			wantContain: "radosgw_oidc_auth_timeout",
 		},
+		{
+			name:        "invalid device QR",
+			profile:     &ProfileConfig{RadosGWOIDCDeviceQR: "yes"},
+			wantContain: "radosgw_oidc_device_qr",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			result, err := test.profile.Normalize()
@@ -318,6 +323,34 @@ func TestParseAuthTimeout(t *testing.T) {
 			}
 			if got != test.want {
 				t.Errorf("ParseAuthTimeout(%q) = %v, want %v", test.value, got, test.want)
+			}
+		})
+	}
+}
+
+func TestDeviceQREnabledAndValidate(t *testing.T) {
+	tests := []struct {
+		name        string
+		value       DeviceQR
+		wantEnabled bool
+		wantErr     bool
+	}{
+		{name: "unset defaults false", value: "", wantEnabled: false},
+		{name: "true", value: DeviceQRTrue, wantEnabled: true},
+		{name: "one", value: DeviceQROne, wantEnabled: true},
+		{name: "false", value: DeviceQRFalse, wantEnabled: false},
+		{name: "zero", value: DeviceQRZero, wantEnabled: false},
+		{name: "invalid", value: "TRUE", wantEnabled: false, wantErr: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := test.value.Enabled(); got != test.wantEnabled {
+				t.Errorf("DeviceQR(%q).Enabled() = %v, want %v", test.value, got, test.wantEnabled)
+			}
+			err := test.value.Validate()
+			if (err != nil) != test.wantErr {
+				t.Errorf("DeviceQR(%q).Validate() error = %v, wantErr %v", test.value, err, test.wantErr)
 			}
 		})
 	}

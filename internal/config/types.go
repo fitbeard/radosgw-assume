@@ -12,6 +12,7 @@ type ProfileConfig struct {
 	RadosGWOIDCPKCEMethod   PKCEMethod      `ini:"radosgw_oidc_pkce_method"`
 	RadosGWOIDCCallbackPort string          `ini:"radosgw_oidc_callback_port"`
 	RadosGWOIDCAuthTimeout  string          `ini:"radosgw_oidc_auth_timeout"`
+	RadosGWOIDCDeviceQR     DeviceQR        `ini:"radosgw_oidc_device_qr"`
 	RadosGWSSLVerify        SSLVerification `ini:"radosgw_ssl_verify"`
 	CABundle                string          `ini:"ca_bundle"`
 	RoleArn                 string          `ini:"role_arn"`

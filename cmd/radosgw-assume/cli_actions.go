@@ -104,6 +104,9 @@ func (r *cliRunner) loadCLIProfile(options cliOptions) (*cliProfile, int) {
 	if options.sessionName != "" {
 		profileConfig.RoleSessionName = options.sessionName
 	}
+	if options.deviceQR {
+		profileConfig.RadosGWOIDCDeviceQR = config.DeviceQRTrue
+	}
 	if caBundle := r.getenv("AWS_CA_BUNDLE"); caBundle != "" {
 		profileConfig.CABundle = caBundle
 	}

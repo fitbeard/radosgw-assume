@@ -31,6 +31,7 @@ type cliOptions struct {
 	showCredentials bool
 	sessionDuration time.Duration
 	sessionName     string
+	deviceQR        bool
 	noPrompt        bool
 	noCache         bool
 	command         []string
@@ -214,6 +215,11 @@ func parseSharedOption(program string, args []string, index *int, options *cliOp
 			return false, true, unexpectedOptionValueError(flagName)
 		}
 		options.showCredentials = true
+	case "--qr":
+		if hasInlineValue {
+			return false, true, unexpectedOptionValueError(flagName)
+		}
+		options.deviceQR = true
 	case "-c", "--config":
 		if options.configFile != "" {
 			return false, true, fmt.Errorf("config flag specified more than once\nUse -h or --help for usage information")
