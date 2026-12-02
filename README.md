@@ -122,6 +122,7 @@ Usage: radosgw-assume [OPTIONS]
 
 Options:
   -h, --help                Show this help message and exit
+  -V, --version             Show version information and exit
   -e, --env                 Use environment variables for configuration
   -p, --profile PROFILE     Use a specific profile from AWS config
   -c, --config FILE         Path to AWS config file (default: $AWS_CONFIG_FILE or ~/.aws/config)

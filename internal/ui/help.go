@@ -22,6 +22,7 @@ func FprintUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w)
 	_, _ = fmt.Fprintln(w, "Options:")
 	_, _ = fmt.Fprintln(w, "  -h, --help                Show this help message and exit")
+	_, _ = fmt.Fprintln(w, "  -V, --version             Show version information and exit")
 	_, _ = fmt.Fprintln(w, "  -e, --env                 Use environment variables for configuration")
 	_, _ = fmt.Fprintln(w, "  -p, --profile PROFILE     Use a specific profile from AWS config")
 	_, _ = fmt.Fprintln(w, "  -c, --config FILE         Path to AWS config file (default: $AWS_CONFIG_FILE or ~/.aws/config)")
