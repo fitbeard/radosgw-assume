@@ -23,18 +23,19 @@ const (
 )
 
 type cliOptions struct {
-	action          cliAction
-	profileName     string
-	configFile      string
-	verbose         bool
-	useEnv          bool
-	showCredentials bool
-	sessionDuration time.Duration
-	sessionName     string
-	deviceQR        bool
-	noPrompt        bool
-	noCache         bool
-	command         []string
+	action             cliAction
+	profileName        string
+	configFile         string
+	verbose            bool
+	useEnv             bool
+	showCredentials    bool
+	sessionDuration    time.Duration
+	sessionDurationSet bool
+	sessionName        string
+	deviceQR           bool
+	noPrompt           bool
+	noCache            bool
+	command            []string
 }
 
 type positionalArgumentHandler func(*cliOptions, []string, int) (bool, error)
@@ -257,6 +258,7 @@ func parseSharedOption(program string, args []string, index *int, options *cliOp
 			return false, true, validationErr
 		}
 		options.sessionDuration = sessionDuration
+		options.sessionDurationSet = true
 	case "-s", "--session":
 		sessionName, ok := optionValue(args, index, inlineValue, hasInlineValue, false)
 		if !ok {

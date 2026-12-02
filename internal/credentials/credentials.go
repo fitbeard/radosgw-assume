@@ -42,8 +42,12 @@ func getCredentials(ctx context.Context, options RequestOptions, dependencies cr
 	if err != nil {
 		return nil, err
 	}
+	sessionDuration, err := resolveSessionDuration(options.SessionDuration, resolvedConfig.sourceConfig)
+	if err != nil {
+		return nil, fmt.Errorf("profile '%s': %w", options.ProfileName, err)
+	}
 
-	printCredentialContext(dependencies.stderr, options.ProfileName, resolvedConfig, options.Verbose, options.SessionDuration)
+	printCredentialContext(dependencies.stderr, options.ProfileName, resolvedConfig, options.Verbose, sessionDuration)
 
 	accessToken, err := authenticate(ctx, resolvedConfig, options.Verbose, dependencies)
 	if err != nil {
@@ -65,7 +69,7 @@ func getCredentials(ctx context.Context, options RequestOptions, dependencies cr
 		RoleSessionName:  roleSessionName,
 		SSLVerify:        resolvedConfig.sslVerify,
 		CABundle:         resolvedConfig.caBundle,
-		SessionDuration:  options.SessionDuration,
+		SessionDuration:  sessionDuration,
 	})
 	if err != nil {
 		return nil, err

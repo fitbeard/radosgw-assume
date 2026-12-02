@@ -1112,6 +1112,66 @@ func TestCLIRunnerQRFlagEnablesDeviceQR(t *testing.T) {
 	}
 }
 
+func TestCLIRunnerSessionDurationPrecedence(t *testing.T) {
+	tests := []struct {
+		name         string
+		args         []string
+		profile      *config.ProfileConfig
+		wantDuration time.Duration
+	}{
+		{
+			name: "uses profile duration_seconds when -d omitted",
+			args: []string{"-p", "prod"},
+			profile: &config.ProfileConfig{
+				EndpointURL:     "https://storage.example.com",
+				RoleArn:         "arn:aws:iam::123456789012:role/TestRole",
+				DurationSeconds: "7200",
+			},
+			wantDuration: 2 * time.Hour,
+		},
+		{
+			name: "explicit -d 1h overrides profile duration_seconds",
+			args: []string{"-p", "prod", "-d", "1h"},
+			profile: &config.ProfileConfig{
+				EndpointURL:     "https://storage.example.com",
+				RoleArn:         "arn:aws:iam::123456789012:role/TestRole",
+				DurationSeconds: "7200",
+			},
+			wantDuration: time.Hour,
+		},
+		{
+			name: "defers to source_profile inheritance when unset on child",
+			args: []string{"-p", "derived"},
+			profile: &config.ProfileConfig{
+				RoleArn:       "arn:aws:iam::123456789012:role/TestRole",
+				SourceProfile: "base",
+			},
+			wantDuration: 0,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			runner, _, stderr := newTestCLIRunner(t)
+			runner.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
+			runner.getProfile = func(string, *ini.File) (*config.ProfileConfig, error) { return test.profile, nil }
+			var gotDuration time.Duration
+			runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+				gotDuration = options.SessionDuration
+				return testAssumeRoleResult(options.ProfileName), nil
+			}
+
+			exitCode := runner.run("radosgw-assume", test.args)
+			if exitCode != 0 {
+				t.Fatalf("run() exitCode = %d, want 0 (stderr=%q)", exitCode, stderr.String())
+			}
+			if gotDuration != test.wantDuration {
+				t.Errorf("SessionDuration = %v, want %v", gotDuration, test.wantDuration)
+			}
+		})
+	}
+}
+
 func testAssumeRoleResult(profileName string) *config.AssumeRoleResult {
 	return &config.AssumeRoleResult{
 		AccessKeyID:     "access-key",

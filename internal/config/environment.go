@@ -23,6 +23,7 @@ func GetProfileConfigFromEnv() (*ProfileConfig, error) {
 		CABundle:                os.Getenv("AWS_CA_BUNDLE"),
 		RoleArn:                 os.Getenv("RADOSGW_ROLE_ARN"),
 		RoleSessionName:         os.Getenv("RADOSGW_ROLE_SESSION_NAME"),
+		RadosGWSessionDuration:  os.Getenv("RADOSGW_SESSION_DURATION"),
 	}
 	normalizedConfig, err := profileConfig.Normalize()
 	if err != nil {

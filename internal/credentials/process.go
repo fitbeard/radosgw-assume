@@ -73,6 +73,12 @@ func getProcessCredentials(ctx context.Context, options ProcessRequestOptions, d
 	if err != nil {
 		return nil, err
 	}
+	sessionDuration, err := resolveSessionDuration(options.SessionDuration, normalizedConfig)
+	if err != nil {
+		return nil, fmt.Errorf("profile '%s': %w", options.ProfileName, err)
+	}
+	options.SessionDuration = sessionDuration
+
 	oidcToken := ""
 	if normalizedConfig.RadosGWOIDCAuthType == config.AuthTypeToken {
 		tokenSource, err := resolveOIDCToken(normalizedConfig.EffectiveTokenFile(), dependencies.getenv, dependencies.readTokenFile)
@@ -81,11 +87,11 @@ func getProcessCredentials(ctx context.Context, options ProcessRequestOptions, d
 		}
 		oidcToken = tokenSource.token
 	}
-	cacheKey, err := credentialcache.Key(options.ProfileName, normalizedConfig, options.SessionDuration, oidcToken)
+	cacheKey, err := credentialcache.Key(options.ProfileName, normalizedConfig, sessionDuration, oidcToken)
 	if err != nil {
 		return nil, err
 	}
-	cache, err := dependencies.newCache(options.SessionDuration)
+	cache, err := dependencies.newCache(sessionDuration)
 	if err != nil {
 		return nil, fmt.Errorf("initialize credential cache: %w", err)
 	}

@@ -500,3 +500,77 @@ radosgw_oidc_token_type = access_token
 		t.Errorf("override token type = %q, want %q", resolvedOverride.RadosGWOIDCTokenType, TokenTypeAccess)
 	}
 }
+
+func TestResolveSourceProfileSessionDurationInheritanceAndOverride(t *testing.T) {
+	tests := []struct {
+		name   string
+		config string
+		want   string
+	}{
+		{
+			name: "inherits duration_seconds",
+			config: `[profile base]
+endpoint_url = https://base.example.com
+radosgw_oidc_auth_type = token
+duration_seconds = 7200
+
+[profile leaf]
+source_profile = base
+role_arn = arn:aws:iam::123456789012:role/Leaf
+`,
+			want: "7200",
+		},
+		{
+			name: "child radosgw_session_duration overrides parent duration_seconds",
+			config: `[profile base]
+endpoint_url = https://base.example.com
+radosgw_oidc_auth_type = token
+duration_seconds = 7200
+
+[profile leaf]
+source_profile = base
+role_arn = arn:aws:iam::123456789012:role/Leaf
+radosgw_session_duration = 4h
+`,
+			want: "4h",
+		},
+		{
+			name: "child duration_seconds overrides parent radosgw_session_duration",
+			config: `[profile base]
+endpoint_url = https://base.example.com
+radosgw_oidc_auth_type = token
+radosgw_session_duration = 4h
+
+[profile leaf]
+source_profile = base
+role_arn = arn:aws:iam::123456789012:role/Leaf
+duration_seconds = 1800
+`,
+			want: "1800",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			awsConfig, err := ini.Load([]byte(test.config))
+			if err != nil {
+				t.Fatalf("ini.Load() error = %v", err)
+			}
+			leaf, err := GetProfileConfig("leaf", awsConfig)
+			if err != nil {
+				t.Fatalf("GetProfileConfig() error = %v", err)
+			}
+			resolved, err := ResolveSourceProfile(leaf, awsConfig, false)
+			if err != nil {
+				t.Fatalf("ResolveSourceProfile() error = %v", err)
+			}
+			normalized, err := resolved.Normalize()
+			if err != nil {
+				t.Fatalf("Normalize() error = %v", err)
+			}
+			if got := normalized.EffectiveSessionDuration(); got != test.want {
+				t.Errorf("EffectiveSessionDuration() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
