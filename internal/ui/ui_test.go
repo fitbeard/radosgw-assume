@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -53,6 +54,7 @@ func TestFprintUsageRequiresProfileFlag(t *testing.T) {
 		"radosgw-assume cache <status|clear>",
 		"-p, --profile PROFILE",
 		"-c, --config FILE",
+		"-f, --format FORMAT",
 		"-V, --version",
 		"exec                      Run a command with temporary credentials",
 		"shell                     Start an interactive shell with temporary credentials",
@@ -249,4 +251,129 @@ func TestPrintCredentialsOnly_EnvProfile(t *testing.T) {
 	}
 
 	PrintCredentialsOnly(result)
+}
+
+func TestFishQuote(t *testing.T) {
+	tests := map[string]string{
+		"":              "''",
+		"plain":         "'plain'",
+		"single'quote":  `'single\'quote'`,
+		`back\slash`:    `'back\\slash'`,
+		`both\'escaped`: `'both\\\'escaped'`,
+	}
+	for input, want := range tests {
+		if got := FishQuote(input); got != want {
+			t.Errorf("FishQuote(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestParseExportFormat(t *testing.T) {
+	for _, test := range []struct {
+		input   string
+		want    ExportFormat
+		wantErr bool
+	}{
+		{input: "", want: ExportFormatPOSIX},
+		{input: "posix", want: ExportFormatPOSIX},
+		{input: "fish", want: ExportFormatFish},
+		{input: "dotenv", want: ExportFormatDotenv},
+		{input: "json", want: ExportFormatJSON},
+		{input: "yaml", wantErr: true},
+	} {
+		got, err := ParseExportFormat(test.input)
+		if (err != nil) != test.wantErr {
+			t.Errorf("ParseExportFormat(%q) error = %v, wantErr %v", test.input, err, test.wantErr)
+		}
+		if got != test.want {
+			t.Errorf("ParseExportFormat(%q) = %q, want %q", test.input, got, test.want)
+		}
+	}
+}
+
+func TestFprintCredentialsFormat(t *testing.T) {
+	result := &config.AssumeRoleResult{
+		AccessKeyID:     "AKIA123",
+		SecretAccessKey: "secret'\\key",
+		SessionToken:    "tok-456",
+		Expiration:      "2030-01-01T00:00:00Z",
+		ProfileName:     "prod",
+		EndpointURL:     "https://storage.example.com",
+		AssumedRoleArn:  "arn:aws:sts::123456789012:assumed-role/Role/sess",
+	}
+
+	t.Run("fish format escapes quotes and backslashes", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		if err := FprintCredentialsFormat(&stdout, &stderr, result, ExportFormatFish, true); err != nil {
+			t.Fatalf("FprintCredentialsFormat(fish) error = %v", err)
+		}
+		for _, want := range []string{
+			"set -gx AWS_ACCESS_KEY_ID 'AKIA123'\n",
+			`set -gx AWS_SECRET_ACCESS_KEY 'secret\'\\key'` + "\n",
+			"set -gx AWS_SESSION_TOKEN 'tok-456'\n",
+			"set -gx AWS_PROFILE 'prod'\n",
+			"set -gx AWS_CREDENTIAL_EXPIRATION '2030-01-01T00:00:00Z'\n",
+			"set -gx AWS_SESSION_EXPIRATION '2030-01-01T00:00:00Z'\n",
+		} {
+			if !strings.Contains(stdout.String(), want) {
+				t.Errorf("fish stdout missing %q:\n%s", want, stdout.String())
+			}
+		}
+		if !strings.Contains(stderr.String(), "# Export in fish: radosgw-assume -f fish -p 'prod' | source") {
+			t.Errorf("fish stderr = %q, want fish source hint", stderr.String())
+		}
+	})
+
+	t.Run("dotenv format emits KEY=VALUE lines without export", func(t *testing.T) {
+		var stdout, stderr bytes.Buffer
+		if err := FprintCredentialsFormat(&stdout, &stderr, result, ExportFormatDotenv, false); err != nil {
+			t.Fatalf("FprintCredentialsFormat(dotenv) error = %v", err)
+		}
+		for _, want := range []string{
+			"AWS_ACCESS_KEY_ID=AKIA123\n",
+			"AWS_SECRET_ACCESS_KEY=secret'\\key\n",
+			"AWS_SESSION_TOKEN=tok-456\n",
+			"AWS_PROFILE=prod\n",
+			"AWS_CREDENTIAL_EXPIRATION=2030-01-01T00:00:00Z\n",
+			"AWS_SESSION_EXPIRATION=2030-01-01T00:00:00Z\n",
+		} {
+			if !strings.Contains(stdout.String(), want) {
+				t.Errorf("dotenv stdout missing %q:\n%s", want, stdout.String())
+			}
+		}
+		if strings.Contains(stdout.String(), "export ") {
+			t.Errorf("dotenv stdout unexpectedly contains export:\n%s", stdout.String())
+		}
+		if stderr.Len() != 0 {
+			t.Errorf("non-verbose dotenv stderr = %q, want empty", stderr.String())
+		}
+	})
+
+	t.Run("dotenv rejects values containing newlines", func(t *testing.T) {
+		bad := *result
+		bad.SessionToken = "line1\nAWS_ADMIN=1"
+		var stdout bytes.Buffer
+		if err := FprintCredentialsFormat(&stdout, nil, &bad, ExportFormatDotenv, false); err == nil {
+			t.Fatal("expected error for newline in dotenv value")
+		}
+	})
+
+	t.Run("json format emits structured credentials without env ProfileName", func(t *testing.T) {
+		envResult := *result
+		envResult.ProfileName = "env"
+		var stdout bytes.Buffer
+		if err := FprintCredentialsFormat(&stdout, nil, &envResult, ExportFormatJSON, false); err != nil {
+			t.Fatalf("FprintCredentialsFormat(json) error = %v", err)
+		}
+		var parsed map[string]any
+		if err := json.Unmarshal(stdout.Bytes(), &parsed); err != nil {
+			t.Fatalf("invalid JSON output: %v\n%s", err, stdout.String())
+		}
+		if parsed["AccessKeyId"] != "AKIA123" || parsed["EndpointURL"] != "https://storage.example.com" {
+			t.Errorf("unexpected JSON payload: %+v", parsed)
+		}
+		if _, hasProfile := parsed["ProfileName"]; hasProfile {
+			t.Errorf("env JSON payload should omit fake ProfileName: %+v", parsed)
+		}
+	})
 }

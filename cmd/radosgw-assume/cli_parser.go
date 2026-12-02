@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fitbeard/radosgw-assume/internal/sts"
+	"github.com/fitbeard/radosgw-assume/internal/ui"
 	"github.com/fitbeard/radosgw-assume/pkg/duration"
 )
 
@@ -29,6 +30,7 @@ type cliOptions struct {
 	verbose            bool
 	useEnv             bool
 	showCredentials    bool
+	exportFormat       ui.ExportFormat
 	sessionDuration    time.Duration
 	sessionDurationSet bool
 	sessionName        string
@@ -221,6 +223,16 @@ func parseSharedOption(program string, args []string, index *int, options *cliOp
 			return false, true, unexpectedOptionValueError(flagName)
 		}
 		options.deviceQR = true
+	case "-f", "--format":
+		formatValue, ok := optionValue(args, index, inlineValue, hasInlineValue, true)
+		if !ok || formatValue == "" {
+			return false, true, fmt.Errorf("format flag requires a value\nUsage: %s -f posix|fish|dotenv|json [-p PROFILE]", program)
+		}
+		exportFormat, parseErr := ui.ParseExportFormat(formatValue)
+		if parseErr != nil {
+			return false, true, parseErr
+		}
+		options.exportFormat = exportFormat
 	case "-c", "--config":
 		if options.configFile != "" {
 			return false, true, fmt.Errorf("config flag specified more than once\nUse -h or --help for usage information")
@@ -319,6 +331,9 @@ func validateConfigurationSource(options cliOptions) error {
 func validateScopedOptions(options cliOptions) error {
 	if options.showCredentials && options.action != actionRun {
 		return fmt.Errorf("--show-credentials can only be used with the default export action")
+	}
+	if options.exportFormat != "" && options.action != actionRun {
+		return fmt.Errorf("--format can only be used with the default export action")
 	}
 	if options.noPrompt && options.action != actionShell {
 		return fmt.Errorf("--no-prompt can only be used with the shell command")

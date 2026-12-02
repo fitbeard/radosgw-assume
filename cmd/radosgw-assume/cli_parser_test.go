@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/fitbeard/radosgw-assume/internal/ui"
 )
 
 func TestParseCLIArguments(t *testing.T) {
@@ -188,6 +190,16 @@ func TestParseCLIArguments(t *testing.T) {
 			want: cliOptions{profileName: "profile", noCache: true, sessionDuration: time.Hour},
 		},
 		{
+			name: "run with fish format",
+			args: []string{"-p", "profile", "-f", "fish"},
+			want: cliOptions{profileName: "profile", exportFormat: ui.ExportFormatFish, sessionDuration: time.Hour},
+		},
+		{
+			name: "run with inline json format",
+			args: []string{"-p", "profile", "--format=json"},
+			want: cliOptions{profileName: "profile", exportFormat: ui.ExportFormatJSON, sessionDuration: time.Hour},
+		},
+		{
 			name: "exec without cache",
 			args: []string{"exec", "--profile", "profile", "--no-cache", "--", "aws", "s3", "ls"},
 			want: cliOptions{
@@ -308,6 +320,11 @@ func TestParseCLIArgumentsErrors(t *testing.T) {
 		{name: "prompt option without shell", args: []string{"--no-prompt"}, wantMessage: "--no-prompt can only be used with the shell command"},
 		{name: "prompt option with exec", args: []string{"exec", "--no-prompt", "--", "aws"}, wantMessage: "--no-prompt can only be used with the shell command"},
 		{name: "show credentials with exec", args: []string{"exec", "--show-credentials", "--", "aws"}, wantMessage: "--show-credentials can only be used with the default export action"},
+		{name: "format with exec", args: []string{"exec", "-f", "json", "--", "aws"}, wantMessage: "--format can only be used with the default export action"},
+		{name: "format with shell", args: []string{"shell", "--format", "fish"}, wantMessage: "--format can only be used with the default export action"},
+		{name: "format with credential process", args: []string{"credential-process", "-p", "profile", "-f", "dotenv"}, wantMessage: "--format can only be used with the default export action"},
+		{name: "format value missing", args: []string{"--format"}, wantMessage: "format flag requires a value"},
+		{name: "format unsupported", args: []string{"--format", "yaml"}, wantMessage: "invalid format \"yaml\""},
 		{name: "show credentials with shell", args: []string{"shell", "--show-credentials"}, wantMessage: "--show-credentials can only be used with the default export action"},
 		{name: "credential process missing configuration", args: []string{"credential-process"}, wantMessage: "credential-process requires -p/--profile or --env"},
 		{name: "credential process positional profile", args: []string{"credential-process", "profile"}, wantMessage: "unexpected credential-process argument 'profile'"},
