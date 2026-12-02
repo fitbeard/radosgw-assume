@@ -292,7 +292,7 @@ func TestCLIRunnerAllowsExplicitTerminalEnvironmentExport(t *testing.T) {
 			runner.loadEnvConfig = func() (*config.ProfileConfig, error) {
 				return profileConfig, nil
 			}
-			runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+			runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 				if options.ProfileName != "env" || options.ProfileConfig != profileConfig || options.AWSConfig != nil {
 					t.Error("getCredentials() received unexpected environment configuration")
 				}
@@ -421,7 +421,7 @@ func TestCLIRunnerNamedProfile(t *testing.T) {
 		}
 		return profileConfig, nil
 	}
-	runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+	runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 		if options.ProfileName != "version" {
 			t.Errorf("getCredentials() profile = %q, want version", options.ProfileName)
 		}
@@ -460,7 +460,7 @@ func TestCLIRunnerEnvironmentConfiguration(t *testing.T) {
 	runner.loadEnvConfig = func() (*config.ProfileConfig, error) {
 		return profileConfig, nil
 	}
-	runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+	runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 		if options.ProfileName != "env" || options.ProfileConfig != profileConfig || options.AWSConfig != nil {
 			t.Error("getCredentials() received unexpected environment configuration")
 		}
@@ -503,7 +503,7 @@ func TestCLIRunnerCancellation(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	runner.getCredentials = func(gotContext context.Context, _ credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+	runner.getCredentials = func(gotContext context.Context, _ credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 		if gotContext != ctx {
 			t.Error("getCredentials() did not receive the caller context")
 		}
@@ -540,7 +540,7 @@ func TestCLIRunnerExecCommand(t *testing.T) {
 		}
 		return profileConfig, nil
 	}
-	runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+	runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 		if options.ProfileName != "profile" || options.ProfileConfig != profileConfig || options.AWSConfig != awsConfig {
 			t.Error("getCredentials() received unexpected configuration")
 		}
@@ -719,7 +719,7 @@ func TestCLIRunnerShell(t *testing.T) {
 		}
 		return profileConfig, nil
 	}
-	runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+	runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 		if options.ProfileName != "profile" || options.ProfileConfig != profileConfig || options.AWSConfig != awsConfig {
 			t.Error("getCredentials() received unexpected configuration")
 		}
@@ -851,7 +851,7 @@ func TestCLIRunnerInteractiveProfile(t *testing.T) {
 		}
 		return profileConfig, nil
 	}
-	runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+	runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 		return testAssumeRoleResult(options.ProfileName), nil
 	}
 
@@ -937,7 +937,7 @@ func TestCLIRunnerFailures(t *testing.T) {
 			configure: func(r *cliRunner) {
 				r.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
 				r.getProfile = func(string, *ini.File) (*config.ProfileConfig, error) { return &config.ProfileConfig{}, nil }
-				r.getCredentials = func(context.Context, credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+				r.getCredentials = func(context.Context, credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 					return nil, errors.New("credential failure")
 				}
 			},
@@ -949,7 +949,7 @@ func TestCLIRunnerFailures(t *testing.T) {
 			configure: func(r *cliRunner) {
 				r.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
 				r.getProfile = func(string, *ini.File) (*config.ProfileConfig, error) { return &config.ProfileConfig{}, nil }
-				r.getCredentials = func(context.Context, credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+				r.getCredentials = func(context.Context, credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 					return testAssumeRoleResult("profile"), nil
 				}
 				r.environ = func() []string { return nil }
@@ -963,7 +963,7 @@ func TestCLIRunnerFailures(t *testing.T) {
 			configure: func(r *cliRunner) {
 				r.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
 				r.getProfile = func(string, *ini.File) (*config.ProfileConfig, error) { return &config.ProfileConfig{}, nil }
-				r.getCredentials = func(context.Context, credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+				r.getCredentials = func(context.Context, credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 					return testAssumeRoleResult("profile"), nil
 				}
 				r.environ = func() []string { return []string{"SHELL=/bin/sh"} }
@@ -1007,7 +1007,7 @@ func TestCLIRunnerExplicitConfigFile(t *testing.T) {
 		}
 		return profileConfig, nil
 	}
-	runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+	runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 		return testAssumeRoleResult(options.ProfileName), nil
 	}
 	runner.environ = func() []string { return []string{"PATH=/usr/bin"} }
@@ -1047,7 +1047,7 @@ func TestCLIRunnerCABundleOverrideAndPropagation(t *testing.T) {
 	}
 	runner.loadAWSConfig = func() (*ini.File, error) { return awsConfig, nil }
 	runner.getProfile = func(string, *ini.File) (*config.ProfileConfig, error) { return profileConfig, nil }
-	runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+	runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 		requestedCABundle = options.ProfileConfig.CABundle
 		result := testAssumeRoleResult(options.ProfileName)
 		result.CABundle = options.ProfileConfig.CABundle
@@ -1103,7 +1103,7 @@ func newTestCLIRunner(t *testing.T) (*cliRunner, *bytes.Buffer, *bytes.Buffer) {
 			t.Fatal("unexpected selectProfile() call")
 			return "", nil
 		},
-		getCredentials: func(context.Context, credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+		getCredentials: func(context.Context, credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 			t.Fatal("unexpected getCredentials() call")
 			return nil, nil
 		},
@@ -1154,7 +1154,7 @@ func TestCLIRunnerQRFlagEnablesDeviceQR(t *testing.T) {
 		}, nil
 	}
 	var gotDeviceQR config.DeviceQR
-	runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+	runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 		gotDeviceQR = options.ProfileConfig.RadosGWOIDCDeviceQR
 		return testAssumeRoleResult(options.ProfileName), nil
 	}
@@ -1215,7 +1215,7 @@ func TestCLIRunnerSessionDurationPrecedence(t *testing.T) {
 			runner.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
 			runner.getProfile = func(string, *ini.File) (*config.ProfileConfig, error) { return test.profile, nil }
 			var gotDuration time.Duration
-			runner.getCredentials = func(_ context.Context, options credentials.RequestOptions) (*config.AssumeRoleResult, error) {
+			runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
 				gotDuration = options.SessionDuration
 				return testAssumeRoleResult(options.ProfileName), nil
 			}
@@ -1226,6 +1226,83 @@ func TestCLIRunnerSessionDurationPrecedence(t *testing.T) {
 			}
 			if gotDuration != test.wantDuration {
 				t.Errorf("SessionDuration = %v, want %v", gotDuration, test.wantDuration)
+			}
+		})
+	}
+}
+
+func TestCLIRunnerSharedCacheOptions(t *testing.T) {
+	tests := []struct {
+		name            string
+		args            []string
+		useEnv          bool
+		wantNoCache     bool
+		wantFallbackErr bool
+	}{
+		{
+			name:            "profile export uses shared cache by default",
+			args:            []string{"-p", "prod"},
+			wantNoCache:     false,
+			wantFallbackErr: true,
+		},
+		{
+			name:            "profile export honors --no-cache",
+			args:            []string{"-p", "prod", "--no-cache"},
+			wantNoCache:     true,
+			wantFallbackErr: true,
+		},
+		{
+			name:            "exec uses shared cache by default",
+			args:            []string{"exec", "-p", "prod", "--", "aws", "s3", "ls"},
+			wantNoCache:     false,
+			wantFallbackErr: true,
+		},
+		{
+			name:            "exec honors --no-cache",
+			args:            []string{"exec", "-p", "prod", "--no-cache", "--", "aws", "s3", "ls"},
+			wantNoCache:     true,
+			wantFallbackErr: true,
+		},
+		{
+			name:            "env export disables disk cache by default",
+			args:            []string{"--env"},
+			useEnv:          true,
+			wantNoCache:     true,
+			wantFallbackErr: true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			runner, _, stderr := newTestCLIRunner(t)
+			profile := &config.ProfileConfig{
+				EndpointURL: "https://storage.example.com",
+				RoleArn:     "arn:aws:iam::123456789012:role/TestRole",
+			}
+			if test.useEnv {
+				runner.loadEnvConfig = func() (*config.ProfileConfig, error) { return profile, nil }
+			} else {
+				runner.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
+				runner.getProfile = func(string, *ini.File) (*config.ProfileConfig, error) { return profile, nil }
+			}
+			runner.environ = func() []string { return nil }
+			runner.execCommand = func([]string, []string) error { return nil }
+
+			var got credentials.CachedRequestOptions
+			runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
+				got = options
+				return testAssumeRoleResult(options.ProfileName), nil
+			}
+
+			exitCode := runner.run("radosgw-assume", test.args)
+			if exitCode != 0 {
+				t.Fatalf("run() exitCode = %d, want 0 (stderr=%q)", exitCode, stderr.String())
+			}
+			if got.NoCache != test.wantNoCache {
+				t.Errorf("NoCache = %v, want %v", got.NoCache, test.wantNoCache)
+			}
+			if got.FallbackOnError != test.wantFallbackErr {
+				t.Errorf("FallbackOnError = %v, want %v", got.FallbackOnError, test.wantFallbackErr)
 			}
 		})
 	}

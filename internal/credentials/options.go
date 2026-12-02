@@ -21,6 +21,14 @@ type RequestOptions struct {
 	Output          io.Writer
 }
 
+// CachedRequestOptions contains options for obtaining RadosGW credentials with
+// optional disk caching shared across CLI modes.
+type CachedRequestOptions struct {
+	RequestOptions
+	NoCache         bool
+	FallbackOnError bool
+}
+
 // ProcessRequestOptions contains credential-process-specific request options.
 type ProcessRequestOptions struct {
 	RequestOptions

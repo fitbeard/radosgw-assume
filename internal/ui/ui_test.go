@@ -59,7 +59,7 @@ func TestFprintUsageRequiresProfileFlag(t *testing.T) {
 		"credential-process        Emit AWS process credential provider JSON",
 		"cache status              Show a non-secret credential cache summary",
 		"cache clear [-p PROFILE]  Remove cached temporary credentials (all or one profile)",
-		"--no-cache            Bypass the credential-process cache",
+		"--no-cache            Bypass the credential cache",
 		"--show-credentials    Allow credential exports to be printed to a terminal",
 		"--qr                  Display a QR code during device authentication",
 		"--no-prompt",

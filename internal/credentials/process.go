@@ -37,6 +37,13 @@ func newProcessCredentialDependencies() processCredentialDependencies {
 	}
 }
 
+// GetCachedCredentials obtains RadosGW credentials, reusing securely cached
+// STS credentials unless caching is disabled.
+func GetCachedCredentials(ctx context.Context, options CachedRequestOptions) (*config.AssumeRoleResult, error) {
+	result, _, err := getCachedCredentials(ctx, options, newProcessCredentialDependencies())
+	return result, err
+}
+
 // GetProcessCredentials obtains credentials for the AWS process provider,
 // reusing securely cached STS credentials unless caching is disabled.
 func GetProcessCredentials(ctx context.Context, options ProcessRequestOptions) (*config.AssumeRoleResult, error) {
@@ -44,8 +51,28 @@ func GetProcessCredentials(ctx context.Context, options ProcessRequestOptions) (
 }
 
 func getProcessCredentials(ctx context.Context, options ProcessRequestOptions, dependencies processCredentialDependencies) (*config.AssumeRoleResult, error) {
-	if err := ctx.Err(); err != nil {
+	output := options.Output
+	if output == nil {
+		output = os.Stderr
+	}
+	options.Output = output
+
+	result, cacheHit, err := getCachedCredentials(ctx, CachedRequestOptions{
+		RequestOptions: options.RequestOptions,
+		NoCache:        options.NoCache,
+	}, dependencies)
+	if err != nil {
 		return nil, err
+	}
+	if !cacheHit {
+		reportProcessEndpoint(output, options.Verbose, result)
+	}
+	return result, nil
+}
+
+func getCachedCredentials(ctx context.Context, options CachedRequestOptions, dependencies processCredentialDependencies) (*config.AssumeRoleResult, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
 	}
 	output := options.Output
 	if output == nil {
@@ -53,29 +80,27 @@ func getProcessCredentials(ctx context.Context, options ProcessRequestOptions, d
 	}
 	options.Output = output
 
+	retrieved := false
 	retrieve := func() (*config.AssumeRoleResult, error) {
+		retrieved = true
 		return dependencies.getCredentials(ctx, options.RequestOptions)
 	}
 	if options.NoCache {
 		result, err := retrieve()
-		if err != nil {
-			return nil, err
-		}
-		reportProcessEndpoint(output, options.Verbose, result)
-		return result, nil
+		return result, false, err
 	}
 
 	effectiveConfig, err := dependencies.resolveSourceProfile(options.ProfileConfig, options.AWSConfig, false)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	normalizedConfig, err := effectiveConfig.Normalize()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	sessionDuration, err := resolveSessionDuration(options.SessionDuration, normalizedConfig)
 	if err != nil {
-		return nil, fmt.Errorf("profile '%s': %w", options.ProfileName, err)
+		return nil, false, fmt.Errorf("profile '%s': %w", options.ProfileName, err)
 	}
 	options.SessionDuration = sessionDuration
 
@@ -83,29 +108,37 @@ func getProcessCredentials(ctx context.Context, options ProcessRequestOptions, d
 	if normalizedConfig.RadosGWOIDCAuthType == config.AuthTypeToken {
 		tokenSource, err := resolveOIDCToken(normalizedConfig.EffectiveTokenFile(), dependencies.getenv, dependencies.readTokenFile)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		oidcToken = tokenSource.token
 	}
 	cacheKey, err := credentialcache.Key(options.ProfileName, normalizedConfig, sessionDuration, oidcToken)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	cache, err := dependencies.newCache(sessionDuration)
 	if err != nil {
-		return nil, fmt.Errorf("initialize credential cache: %w", err)
+		if options.FallbackOnError {
+			verbosef(output, options.Verbose, "# Warning: credential cache unavailable (%v); continuing without cache\n", err)
+			result, retrieveErr := retrieve()
+			return result, false, retrieveErr
+		}
+		return nil, false, fmt.Errorf("initialize credential cache: %w", err)
 	}
 
 	result, cacheHit, err := cache.GetOrRetrieve(ctx, cacheKey, retrieve)
 	if err != nil {
-		return nil, err
+		if !retrieved && options.FallbackOnError && ctx.Err() == nil {
+			verbosef(output, options.Verbose, "# Warning: credential cache unavailable (%v); continuing without cache\n", err)
+			result, retrieveErr := retrieve()
+			return result, false, retrieveErr
+		}
+		return nil, false, err
 	}
 	if cacheHit {
 		verbosef(output, options.Verbose, "# Using cached credentials for profile: %s\n", options.ProfileName)
-	} else {
-		reportProcessEndpoint(output, options.Verbose, result)
 	}
-	return result, nil
+	return result, cacheHit, nil
 }
 
 func reportProcessEndpoint(output io.Writer, verboseMode bool, result *config.AssumeRoleResult) {

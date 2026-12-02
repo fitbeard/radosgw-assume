@@ -357,6 +357,123 @@ func TestGetProcessCredentialsUsesProfileDurationWhenUnset(t *testing.T) {
 	}
 }
 
+func TestGetCachedCredentialsFallbackOnCacheError(t *testing.T) {
+	t.Run("falls back when cache initialization fails", func(t *testing.T) {
+		want := processTestResult()
+		dependencies := processTestDependencies(t)
+		dependencies.resolveSourceProfile = func(profile *config.ProfileConfig, _ *ini.File, _ bool) (*config.ProfileConfig, error) {
+			return profile, nil
+		}
+		dependencies.newCache = func(time.Duration) (processCredentialCache, error) {
+			return nil, errors.New("read-only filesystem")
+		}
+		dependencies.getCredentials = func(context.Context, RequestOptions) (*config.AssumeRoleResult, error) {
+			return want, nil
+		}
+
+		var output bytes.Buffer
+		result, cacheHit, err := getCachedCredentials(t.Context(), CachedRequestOptions{
+			RequestOptions: RequestOptions{
+				ProfileName:     "profile",
+				ProfileConfig:   processTestProfile(),
+				Verbose:         true,
+				SessionDuration: time.Hour,
+				Output:          &output,
+			},
+			FallbackOnError: true,
+		}, dependencies)
+		if err != nil {
+			t.Fatalf("getCachedCredentials() error = %v", err)
+		}
+		if cacheHit || result != want {
+			t.Errorf("getCachedCredentials() = (%p, hit=%v), want uncached fallback result", result, cacheHit)
+		}
+		if !strings.Contains(output.String(), "credential cache unavailable (read-only filesystem)") {
+			t.Errorf("output = %q, want cache fallback warning", output.String())
+		}
+	})
+
+	t.Run("does not retry when retrieval itself failed inside cache", func(t *testing.T) {
+		calls := 0
+		cache := &testProcessCredentialCache{retrieve: true}
+		dependencies := processTestDependencies(t)
+		dependencies.resolveSourceProfile = func(profile *config.ProfileConfig, _ *ini.File, _ bool) (*config.ProfileConfig, error) {
+			return profile, nil
+		}
+		dependencies.newCache = func(time.Duration) (processCredentialCache, error) { return cache, nil }
+		dependencies.getCredentials = func(context.Context, RequestOptions) (*config.AssumeRoleResult, error) {
+			calls++
+			return nil, errors.New("oidc auth failed")
+		}
+
+		_, _, err := getCachedCredentials(t.Context(), CachedRequestOptions{
+			RequestOptions: RequestOptions{
+				ProfileName:     "profile",
+				ProfileConfig:   processTestProfile(),
+				SessionDuration: time.Hour,
+				Output:          io.Discard,
+			},
+			FallbackOnError: true,
+		}, dependencies)
+		if err == nil || !strings.Contains(err.Error(), "oidc auth failed") {
+			t.Fatalf("getCachedCredentials() error = %v, want oidc auth failed", err)
+		}
+		if calls != 1 {
+			t.Errorf("getCredentials calls = %d, want 1", calls)
+		}
+	})
+}
+
+func TestGetCachedCredentialsSharesCacheWithProcessCredentials(t *testing.T) {
+	cacheRoot := t.TempDir()
+	t.Setenv("HOME", cacheRoot)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(cacheRoot, "cache"))
+
+	profile := processTestProfile()
+	want := processTestResult()
+	want.Expiration = time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+
+	dependencies := newProcessCredentialDependencies()
+	retrievals := 0
+	dependencies.getCredentials = func(context.Context, RequestOptions) (*config.AssumeRoleResult, error) {
+		retrievals++
+		return want, nil
+	}
+
+	first, hit, err := getCachedCredentials(t.Context(), CachedRequestOptions{
+		RequestOptions: RequestOptions{
+			ProfileName:     "profile",
+			ProfileConfig:   profile,
+			SessionDuration: time.Hour,
+			Output:          io.Discard,
+		},
+		FallbackOnError: true,
+	}, dependencies)
+	if err != nil {
+		t.Fatalf("first getCachedCredentials() error = %v", err)
+	}
+	if hit || first.AccessKeyID != want.AccessKeyID || retrievals != 1 {
+		t.Fatalf("first call = (hit=%v, key=%q, retrievals=%d), want miss and 1 retrieval", hit, first.AccessKeyID, retrievals)
+	}
+
+	var output bytes.Buffer
+	second, err := GetProcessCredentials(t.Context(), ProcessRequestOptions{
+		RequestOptions: RequestOptions{
+			ProfileName:     "profile",
+			ProfileConfig:   profile,
+			Verbose:         true,
+			SessionDuration: time.Hour,
+			Output:          &output,
+		},
+	})
+	if err != nil {
+		t.Fatalf("GetProcessCredentials() error = %v", err)
+	}
+	if second.AccessKeyID != want.AccessKeyID || !strings.Contains(output.String(), "# Using cached credentials for profile: profile") {
+		t.Errorf("GetProcessCredentials() = (%q, output=%q), want shared cache hit", second.AccessKeyID, output.String())
+	}
+}
+
 func TestGetProcessCredentialsErrors(t *testing.T) {
 	tests := []struct {
 		name        string
