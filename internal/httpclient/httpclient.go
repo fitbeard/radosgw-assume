@@ -8,13 +8,16 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
-// Options configures HTTP client timeouts and TLS certificate verification.
+// Options configures HTTP client timeouts, TLS certificate verification, and
+// request headers.
 type Options struct {
 	VerifyTLS      bool
 	CABundlePath   string
+	UserAgent      string
 	RequestTimeout time.Duration
 }
 
@@ -29,25 +32,55 @@ func New(verifyTLS bool, requestTimeout time.Duration) *http.Client {
 	return client
 }
 
-// NewWithOptions returns an HTTP client configured with the supplied timeout
-// and TLS settings, optionally trusting additional PEM certificates from
-// CABundlePath alongside the system root pool.
+// NewWithOptions returns an HTTP client configured with the supplied timeout,
+// TLS settings, and optional User-Agent product token.
 func NewWithOptions(options Options) (*http.Client, error) {
+	var client *http.Client
 	if !options.VerifyTLS || options.CABundlePath == "" {
-		return New(options.VerifyTLS, options.RequestTimeout), nil
+		client = New(options.VerifyTLS, options.RequestTimeout)
+	} else {
+		rootCAs, err := loadCABundle(options.CABundlePath)
+		if err != nil {
+			return nil, err
+		}
+
+		transport := clonedDefaultTransport()
+		transport.TLSClientConfig.RootCAs = rootCAs
+		client = &http.Client{
+			Timeout:   options.RequestTimeout,
+			Transport: transport,
+		}
 	}
 
-	rootCAs, err := loadCABundle(options.CABundlePath)
-	if err != nil {
-		return nil, err
+	if userAgent := strings.TrimSpace(options.UserAgent); userAgent != "" {
+		client.Transport = &userAgentTransport{
+			base:      client.Transport,
+			userAgent: userAgent,
+		}
+	}
+	return client, nil
+}
+
+type userAgentTransport struct {
+	base      http.RoundTripper
+	userAgent string
+}
+
+func (transport *userAgentTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	base := transport.base
+	if base == nil {
+		base = http.DefaultTransport
 	}
 
-	transport := clonedDefaultTransport()
-	transport.TLSClientConfig.RootCAs = rootCAs
-	return &http.Client{
-		Timeout:   options.RequestTimeout,
-		Transport: transport,
-	}, nil
+	cloned := request.Clone(request.Context())
+	existing := strings.TrimSpace(cloned.Header.Get("User-Agent"))
+	switch {
+	case existing == "":
+		cloned.Header.Set("User-Agent", transport.userAgent)
+	case !strings.Contains(existing, transport.userAgent):
+		cloned.Header.Set("User-Agent", transport.userAgent+" "+existing)
+	}
+	return base.RoundTrip(cloned)
 }
 
 func insecureDefaultTransport() *http.Transport {

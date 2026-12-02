@@ -262,3 +262,69 @@ func TestNewWithOptionsCABundle(t *testing.T) {
 		_ = response.Body.Close()
 	})
 }
+
+func TestNewWithOptionsUserAgent(t *testing.T) {
+	tests := []struct {
+		name           string
+		existingHeader string
+		wantHeader     string
+	}{
+		{
+			name:       "sets header when empty",
+			wantHeader: "radosgw-assume/1.2.3",
+		},
+		{
+			name:           "prepends header when existing is set",
+			existingHeader: "aws-sdk-go-v2/1.0",
+			wantHeader:     "radosgw-assume/1.2.3 aws-sdk-go-v2/1.0",
+		},
+		{
+			name:           "does not duplicate existing product token",
+			existingHeader: "radosgw-assume/1.2.3 custom-client/1.0",
+			wantHeader:     "radosgw-assume/1.2.3 custom-client/1.0",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var receivedHeader string
+			client, err := NewWithOptions(Options{
+				VerifyTLS:      true,
+				UserAgent:      "radosgw-assume/1.2.3",
+				RequestTimeout: time.Second,
+			})
+			if err != nil {
+				t.Fatalf("NewWithOptions() error = %v", err)
+			}
+			transport, ok := client.Transport.(*userAgentTransport)
+			if !ok {
+				t.Fatalf("client transport = %T, want *userAgentTransport", client.Transport)
+			}
+			transport.base = roundTripFunc(func(request *http.Request) (*http.Response, error) {
+				receivedHeader = request.Header.Get("User-Agent")
+				return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+			})
+
+			request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com", nil)
+			if err != nil {
+				t.Fatalf("NewRequestWithContext() error = %v", err)
+			}
+			if tt.existingHeader != "" {
+				request.Header.Set("User-Agent", tt.existingHeader)
+			}
+
+			response, err := client.Do(request)
+			if err != nil {
+				t.Fatalf("client.Do() error = %v", err)
+			}
+			_ = response.Body.Close()
+
+			if receivedHeader != tt.wantHeader {
+				t.Errorf("received User-Agent = %q, want %q", receivedHeader, tt.wantHeader)
+			}
+			if gotOriginal := request.Header.Get("User-Agent"); gotOriginal != tt.existingHeader {
+				t.Errorf("original request User-Agent mutated to %q, want %q", gotOriginal, tt.existingHeader)
+			}
+		})
+	}
+}
