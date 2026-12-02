@@ -6,6 +6,8 @@ type ProfileConfig struct {
 	RadosGWOIDCProvider   string          `ini:"radosgw_oidc_provider"`
 	RadosGWOIDCClientID   string          `ini:"radosgw_oidc_client_id"`
 	RadosGWOIDCAuthType   AuthType        `ini:"radosgw_oidc_auth_type"`
+	RadosGWOIDCTokenFile  string          `ini:"radosgw_oidc_token_file"`
+	WebIdentityTokenFile  string          `ini:"web_identity_token_file"`
 	RadosGWOIDCScope      string          `ini:"radosgw_oidc_scope"`
 	RadosGWOIDCPKCEMethod PKCEMethod      `ini:"radosgw_oidc_pkce_method"`
 	RadosGWSSLVerify      SSLVerification `ini:"radosgw_ssl_verify"`

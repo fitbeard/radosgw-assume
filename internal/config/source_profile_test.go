@@ -288,3 +288,77 @@ role_arn = arn:aws:iam::123456789012:role/Leaf
 		t.Errorf("non-verbose output = %q, want empty", quietOutput.String())
 	}
 }
+
+func TestResolveSourceProfileTokenFileInheritanceAndOverride(t *testing.T) {
+	tests := []struct {
+		name      string
+		config    string
+		wantToken string
+	}{
+		{
+			name: "inherits web_identity_token_file",
+			config: `[profile base]
+endpoint_url = https://base.example.com
+radosgw_oidc_auth_type = token
+web_identity_token_file = /var/run/secrets/base/token
+
+[profile leaf]
+source_profile = base
+role_arn = arn:aws:iam::123456789012:role/Leaf
+`,
+			wantToken: "/var/run/secrets/base/token",
+		},
+		{
+			name: "child radosgw_oidc_token_file overrides parent web_identity_token_file",
+			config: `[profile base]
+endpoint_url = https://base.example.com
+radosgw_oidc_auth_type = token
+web_identity_token_file = /var/run/secrets/base/token
+
+[profile leaf]
+source_profile = base
+role_arn = arn:aws:iam::123456789012:role/Leaf
+radosgw_oidc_token_file = /var/run/secrets/leaf/token
+`,
+			wantToken: "/var/run/secrets/leaf/token",
+		},
+		{
+			name: "child web_identity_token_file overrides parent radosgw_oidc_token_file",
+			config: `[profile base]
+endpoint_url = https://base.example.com
+radosgw_oidc_auth_type = token
+radosgw_oidc_token_file = /var/run/secrets/base/token
+
+[profile leaf]
+source_profile = base
+role_arn = arn:aws:iam::123456789012:role/Leaf
+web_identity_token_file = /var/run/secrets/leaf/token
+`,
+			wantToken: "/var/run/secrets/leaf/token",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			awsConfig, err := ini.Load([]byte(test.config))
+			if err != nil {
+				t.Fatalf("ini.Load() error = %v", err)
+			}
+			leaf, err := GetProfileConfig("leaf", awsConfig)
+			if err != nil {
+				t.Fatalf("GetProfileConfig() error = %v", err)
+			}
+			resolved, err := ResolveSourceProfile(leaf, awsConfig, false)
+			if err != nil {
+				t.Fatalf("ResolveSourceProfile() error = %v", err)
+			}
+			normalized, err := resolved.Normalize()
+			if err != nil {
+				t.Fatalf("Normalize() error = %v", err)
+			}
+			if got := normalized.EffectiveTokenFile(); got != test.wantToken {
+				t.Errorf("EffectiveTokenFile() = %q, want %q", got, test.wantToken)
+			}
+		})
+	}
+}

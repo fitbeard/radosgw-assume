@@ -721,6 +721,7 @@ func TestCredentialEnvironmentKeepsRealEnvironmentProfile(t *testing.T) {
 		"AWS_PROFILE=existing-profile",
 		"AWS_ACCESS_KEY_ID=stale-access-key",
 		"RADOSGW_OIDC_TOKEN=source-token",
+		"RADOSGW_OIDC_TOKEN_FILE=/var/run/secrets/token",
 	}, result)
 
 	assertCommandEnvironment(t, environment, map[string]string{
@@ -733,6 +734,7 @@ func TestCredentialEnvironmentKeepsRealEnvironmentProfile(t *testing.T) {
 		"AWS_SESSION_EXPIRATION":    result.Expiration,
 	})
 	assertEnvironmentMissing(t, environment, "RADOSGW_OIDC_TOKEN")
+	assertEnvironmentMissing(t, environment, "RADOSGW_OIDC_TOKEN_FILE")
 }
 
 func assertCommandEnvironment(t *testing.T, environment []string, want map[string]string) {

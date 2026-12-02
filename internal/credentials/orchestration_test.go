@@ -71,10 +71,15 @@ func TestGetCredentials_AuthFlows(t *testing.T) {
 			case config.AuthTypeToken:
 				expectedAccessToken = "environment-token"
 				dependencies.getenv = func(name string) string {
-					if name != "RADOSGW_OIDC_TOKEN" {
-						t.Errorf("getenv() name = %q, want RADOSGW_OIDC_TOKEN", name)
+					switch name {
+					case "RADOSGW_OIDC_TOKEN":
+						return "environment-token"
+					case "RADOSGW_OIDC_TOKEN_FILE":
+						return ""
+					default:
+						t.Errorf("getenv() unexpected name = %q", name)
+						return ""
 					}
-					return "environment-token"
 				}
 			}
 
@@ -158,7 +163,12 @@ func TestGetCredentials_SourceProfile(t *testing.T) {
 		}
 		return sourceConfig, nil
 	}
-	dependencies.getenv = func(string) string { return "test-token" }
+	dependencies.getenv = func(name string) string {
+		if name == "RADOSGW_OIDC_TOKEN" {
+			return "test-token"
+		}
+		return ""
+	}
 	dependencies.now = func() time.Time {
 		t.Fatal("now() must not be called when a custom session name is configured")
 		return time.Time{}
@@ -221,7 +231,12 @@ func TestGetCredentials_InheritsRoleSessionNameFromSourceProfile(t *testing.T) {
 		}
 		return sourceConfig, nil
 	}
-	dependencies.getenv = func(string) string { return "test-token" }
+	dependencies.getenv = func(name string) string {
+		if name == "RADOSGW_OIDC_TOKEN" {
+			return "test-token"
+		}
+		return ""
+	}
 	dependencies.now = func() time.Time {
 		t.Fatal("now() must not be called when role_session_name is inherited")
 		return time.Time{}
@@ -309,7 +324,12 @@ func TestGetCredentials_DependencyErrors(t *testing.T) {
 			name:     "role assumption",
 			authType: config.AuthTypeToken,
 			configure: func(dependencies *credentialDependencies) {
-				dependencies.getenv = func(string) string { return "test-token" }
+				dependencies.getenv = func(name string) string {
+					if name == "RADOSGW_OIDC_TOKEN" {
+						return "test-token"
+					}
+					return ""
+				}
 				dependencies.assumeRole = func(context.Context, sts.AssumeRoleOptions) (*config.AssumeRoleResult, error) {
 					return nil, errors.New("STS failure")
 				}
@@ -367,6 +387,50 @@ func TestGetCredentials_SourceProfileError(t *testing.T) {
 	}
 }
 
+func TestGetCredentials_TokenFileFromProfile(t *testing.T) {
+	stderr := &bytes.Buffer{}
+	dependencies := newTestCredentialDependencies(t, stderr)
+	dependencies.getenv = func(string) string { return "" }
+	dependencies.readTokenFile = func(path string) (string, error) {
+		if path != "/var/run/secrets/kubernetes.io/serviceaccount/token" {
+			t.Errorf("readTokenFile() path = %q, want Kubernetes token path", path)
+		}
+		return "secret-projected-jwt", nil
+	}
+	dependencies.assumeRole = func(_ context.Context, options sts.AssumeRoleOptions) (*config.AssumeRoleResult, error) {
+		if options.WebIdentityToken != "secret-projected-jwt" {
+			t.Errorf("assumeRole() token = %q, want secret-projected-jwt", options.WebIdentityToken)
+		}
+		return &config.AssumeRoleResult{EndpointURL: options.EndpointURL}, nil
+	}
+
+	profileConfig := &config.ProfileConfig{
+		EndpointURL:          "https://storage.example.com",
+		RoleArn:              "arn:aws:iam::123456789012:role/K8sRole",
+		RadosGWOIDCAuthType:  config.AuthTypeToken,
+		WebIdentityTokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token",
+	}
+
+	if _, err := getCredentials(t.Context(), RequestOptions{
+		ProfileName:     "k8s-profile",
+		ProfileConfig:   profileConfig,
+		AWSConfig:       ini.Empty(),
+		Verbose:         true,
+		SessionDuration: time.Hour,
+		Output:          stderr,
+	}, dependencies); err != nil {
+		t.Fatalf("getCredentials() error = %v", err)
+	}
+
+	verboseOutput := stderr.String()
+	if !strings.Contains(verboseOutput, "# Reading OIDC token from file: /var/run/secrets/kubernetes.io/serviceaccount/token") {
+		t.Errorf("verbose output = %q, want token file message", verboseOutput)
+	}
+	if strings.Contains(verboseOutput, "secret-projected-jwt") {
+		t.Errorf("verbose output leaked token value: %q", verboseOutput)
+	}
+}
+
 func newTestCredentialDependencies(t *testing.T, stderr *bytes.Buffer) credentialDependencies {
 	t.Helper()
 	return credentialDependencies{
@@ -374,6 +438,10 @@ func newTestCredentialDependencies(t *testing.T, stderr *bytes.Buffer) credentia
 		getenv: func(string) string {
 			t.Fatal("unexpected getenv() call")
 			return ""
+		},
+		readTokenFile: func(string) (string, error) {
+			t.Fatal("unexpected readTokenFile() call")
+			return "", nil
 		},
 		now: func() time.Time {
 			return time.Date(2030, time.January, 2, 3, 4, 5, 0, time.UTC)

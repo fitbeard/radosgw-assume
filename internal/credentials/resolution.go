@@ -13,6 +13,7 @@ type resolvedCredentialConfig struct {
 	roleARN         string
 	roleSessionName string
 	authType        config.AuthType
+	tokenFile       string
 	scope           string
 	sslVerify       bool
 	caBundle        string
@@ -75,6 +76,7 @@ func resolveCredentialConfig(profileName string, profileConfig *config.ProfileCo
 		roleARN:         profileConfig.RoleArn,
 		roleSessionName: roleSessionName,
 		authType:        authType,
+		tokenFile:       sourceConfig.EffectiveTokenFile(),
 		scope:           sourceConfig.RadosGWOIDCScope,
 		sslVerify:       sourceConfig.RadosGWSSLVerify.Enabled(),
 		caBundle:        sourceConfig.CABundle,

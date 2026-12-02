@@ -12,6 +12,7 @@ func GetProfileConfigFromEnv() (*ProfileConfig, error) {
 		RadosGWOIDCProvider:   os.Getenv("RADOSGW_OIDC_PROVIDER"),
 		RadosGWOIDCClientID:   os.Getenv("RADOSGW_OIDC_CLIENT_ID"),
 		RadosGWOIDCAuthType:   AuthType(os.Getenv("RADOSGW_OIDC_AUTH_TYPE")),
+		RadosGWOIDCTokenFile:  os.Getenv("RADOSGW_OIDC_TOKEN_FILE"),
 		RadosGWOIDCScope:      os.Getenv("RADOSGW_OIDC_SCOPE"),
 		RadosGWOIDCPKCEMethod: PKCEMethod(os.Getenv("RADOSGW_OIDC_PKCE_METHOD")),
 		RadosGWSSLVerify:      SSLVerification(os.Getenv("RADOSGW_SSL_VERIFY")),
@@ -31,6 +32,9 @@ func GetProfileConfigFromEnv() (*ProfileConfig, error) {
 	// For token auth type, only token and endpoint are required. Scope and OIDC
 	// provider settings are ignored because the token has already been issued.
 	if normalizedConfig.RadosGWOIDCAuthType == AuthTypeToken {
+		if os.Getenv("RADOSGW_OIDC_TOKEN") != "" && normalizedConfig.RadosGWOIDCTokenFile != "" {
+			return nil, fmt.Errorf("RADOSGW_OIDC_TOKEN and RADOSGW_OIDC_TOKEN_FILE cannot be used together")
+		}
 		return normalizedConfig, nil
 	}
 
