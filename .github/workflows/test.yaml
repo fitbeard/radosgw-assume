@@ -25,8 +25,10 @@ jobs:
           cache-dependency-path: go.sum
       - name: Check formatting
         run: test -z "$(gofmt -l .)"
+      - name: Run vet
+        run: go vet ./...
       - name: Run tests
-        run: go test -v -coverprofile=coverage.out ./...
+        run: go test -v -race -coverprofile=coverage.out ./...
       - name: Report coverage
         run: |
           coverage=$(go tool cover -func=coverage.out | awk '/^total:/ {print $3}')
