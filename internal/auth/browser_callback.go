@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"sync"
 	"syscall"
 )
 
@@ -34,10 +35,48 @@ func startBrowserCallbackServer(host string, ports []int, expectedState string, 
 		return nil, err
 	}
 
+	var newConnsMu sync.Mutex
+	newConns := make(map[net.Conn]struct{})
+	shuttingDown := false
+
 	server := &http.Server{
 		Handler:           newBrowserCallbackHandler(expectedState, results),
 		ReadHeaderTimeout: CallbackReadHeaderTimeout,
+		ConnState: func(conn net.Conn, state http.ConnState) {
+			newConnsMu.Lock()
+			if state == http.StateNew {
+				if shuttingDown {
+					newConnsMu.Unlock()
+					_ = conn.Close()
+					return
+				}
+				newConns[conn] = struct{}{}
+			} else {
+				delete(newConns, conn)
+			}
+			newConnsMu.Unlock()
+		},
 	}
+	// Disable HTTP keep-alives on this single-use callback server so completed
+	// requests close immediately instead of lingering during shutdown.
+	server.SetKeepAlivesEnabled(false)
+	// Close speculative or idle-before-first-byte connections (StateNew) as soon
+	// as shutdown starts so browsers or HTTP transports with preconnected sockets
+	// cannot stall graceful shutdown while still letting active responses flush.
+	server.RegisterOnShutdown(func() {
+		newConnsMu.Lock()
+		shuttingDown = true
+		connsToClose := make([]net.Conn, 0, len(newConns))
+		for conn := range newConns {
+			connsToClose = append(connsToClose, conn)
+		}
+		clear(newConns)
+		newConnsMu.Unlock()
+
+		for _, conn := range connsToClose {
+			_ = conn.Close()
+		}
+	})
 	serverErrors := make(chan error, len(listeners))
 	for _, listener := range listeners {
 		go func(listener net.Listener) {

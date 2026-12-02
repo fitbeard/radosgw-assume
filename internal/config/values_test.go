@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/ini.v1"
 )
@@ -152,6 +153,16 @@ func TestProfileConfigNormalizeErrors(t *testing.T) {
 			},
 			wantContain: "cannot set both radosgw_oidc_token_file and web_identity_token_file",
 		},
+		{
+			name:        "invalid callback port",
+			profile:     &ProfileConfig{RadosGWOIDCCallbackPort: "70000"},
+			wantContain: "radosgw_oidc_callback_port",
+		},
+		{
+			name:        "invalid auth timeout",
+			profile:     &ProfileConfig{RadosGWOIDCAuthTimeout: "0s"},
+			wantContain: "radosgw_oidc_auth_timeout",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			result, err := test.profile.Normalize()
@@ -247,6 +258,66 @@ role_arn = arn:aws:iam::123456789012:role/TestRole
 			}
 			if got := profile.EffectiveTokenFile(); got != test.want {
 				t.Errorf("EffectiveTokenFile() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestParseCallbackPort(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    int
+		wantErr bool
+	}{
+		{value: "", want: 0},
+		{value: "8080", want: 8080},
+		{value: "65535", want: 65535},
+		{value: "0", wantErr: true},
+		{value: "-1", wantErr: true},
+		{value: "65536", wantErr: true},
+		{value: "+8080", wantErr: true},
+		{value: "abc", wantErr: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.value, func(t *testing.T) {
+			port, err := ParseCallbackPort(test.value)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("ParseCallbackPort(%q) error = %v, wantErr %v", test.value, err, test.wantErr)
+			}
+			if port != test.want {
+				t.Errorf("ParseCallbackPort(%q) = %d, want %d", test.value, port, test.want)
+			}
+		})
+	}
+}
+
+func TestParseAuthTimeout(t *testing.T) {
+	tests := []struct {
+		value   string
+		want    time.Duration
+		wantErr bool
+	}{
+		{value: "", want: 0},
+		{value: "1s", want: time.Second},
+		{value: "120", want: 2 * time.Minute},
+		{value: "2m30s", want: 2*time.Minute + 30*time.Second},
+		{value: "15m", want: 15 * time.Minute},
+		{value: "0", wantErr: true},
+		{value: "500ms", wantErr: true},
+		{value: "-5s", wantErr: true},
+		{value: "16m", wantErr: true},
+		{value: "forever", wantErr: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.value, func(t *testing.T) {
+			got, err := ParseAuthTimeout(test.value)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("ParseAuthTimeout(%q) error = %v, wantErr %v", test.value, err, test.wantErr)
+			}
+			if got != test.want {
+				t.Errorf("ParseAuthTimeout(%q) = %v, want %v", test.value, got, test.want)
 			}
 		})
 	}

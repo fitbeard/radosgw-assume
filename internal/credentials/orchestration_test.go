@@ -47,14 +47,16 @@ func TestGetCredentials_AuthFlows(t *testing.T) {
 			dependencies := newTestCredentialDependencies(t, stderr)
 			expectedAccessToken := string(test.resolvedAuthType) + "-token"
 			profileConfig := &config.ProfileConfig{
-				EndpointURL:           "https://storage.example.com",
-				RoleArn:               "arn:aws:iam::123456789012:role/TestRole",
-				RadosGWOIDCProvider:   "https://oidc.example.com",
-				RadosGWOIDCClientID:   "test-client",
-				RadosGWOIDCAuthType:   test.authType,
-				RadosGWOIDCScope:      "openid groups",
-				RadosGWOIDCPKCEMethod: "plain",
-				RadosGWSSLVerify:      "false",
+				EndpointURL:             "https://storage.example.com",
+				RoleArn:                 "arn:aws:iam::123456789012:role/TestRole",
+				RadosGWOIDCProvider:     "https://oidc.example.com",
+				RadosGWOIDCClientID:     "test-client",
+				RadosGWOIDCAuthType:     test.authType,
+				RadosGWOIDCScope:        "openid groups",
+				RadosGWOIDCPKCEMethod:   "plain",
+				RadosGWOIDCCallbackPort: "9400",
+				RadosGWOIDCAuthTimeout:  "2m",
+				RadosGWSSLVerify:        "false",
 			}
 
 			switch test.resolvedAuthType {
@@ -478,6 +480,12 @@ func assertAuthenticationOptions(t *testing.T, options auth.OIDCOptions) {
 	}
 	if options.PKCEMethod != config.PKCEMethodPlain {
 		t.Errorf("authenticate() PKCE method = %q", options.PKCEMethod)
+	}
+	if options.CallbackPort != 9400 {
+		t.Errorf("authenticate() callback port = %d, want 9400", options.CallbackPort)
+	}
+	if options.AuthTimeout != 2*time.Minute {
+		t.Errorf("authenticate() auth timeout = %v, want 2m", options.AuthTimeout)
 	}
 	if options.SSLVerify {
 		t.Error("authenticate() SSL verification = true, want false")
