@@ -3,6 +3,13 @@ version: 2
 
 project_name: radosgw-assume
 
+before:
+  hooks:
+    - sh -c 'rm -rf completions && mkdir -p completions'
+    - sh -c 'go run ./cmd/radosgw-assume completion bash > completions/radosgw-assume'
+    - sh -c 'go run ./cmd/radosgw-assume completion zsh > completions/_radosgw-assume'
+    - sh -c 'go run ./cmd/radosgw-assume completion fish > completions/radosgw-assume.fish'
+
 builds:
   - id: radosgw-assume
     main: ./cmd/radosgw-assume
@@ -31,6 +38,11 @@ archives:
     name_template: radosgw-assume-v{{ .Version }}-{{ .Os }}-{{ .Arch }}
     formats:
       - tar.gz
+    files:
+      - LICENSE*
+      - README*
+      - CHANGELOG*
+      - completions/*
 
 # Managed by release-please
 changelog:
@@ -47,6 +59,10 @@ homebrew_casks:
     commit_msg_template: "Brew cask update for {{ .ProjectName }} version {{ .Tag }}"
     homepage: https://github.com/fitbeard/radosgw-assume
     description: CLI tool for AWS STS role assumption with RadosGW.
+    completions:
+      bash: completions/radosgw-assume
+      zsh: completions/_radosgw-assume
+      fish: completions/radosgw-assume.fish
     hooks:
       post:
         install_steps: |
