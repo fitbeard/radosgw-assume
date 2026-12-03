@@ -118,6 +118,7 @@ Usage: radosgw-assume [OPTIONS]
        radosgw-assume shell [OPTIONS]
        radosgw-assume credential-process (-p PROFILE | --env) [OPTIONS]
        radosgw-assume cache <status|clear>
+       radosgw-assume doctor [-p PROFILE | --env] [-c FILE] [-v]
        radosgw-assume (interactive profile selection)
 
 Options:
@@ -143,6 +144,7 @@ Commands:
   credential-process        Emit AWS process credential provider JSON
   cache status              Show a non-secret credential cache summary
   cache clear [-p PROFILE]  Remove cached temporary credentials (all or one profile)
+  doctor                    Run preflight diagnostics for a profile or --env
   version                   Show version information
 
 Examples:
@@ -167,6 +169,8 @@ Examples:
   radosgw-assume cache status                            # Inspect cache without exposing credentials
   radosgw-assume cache clear                             # Remove all cached credentials
   radosgw-assume cache clear -p myprofile                # Remove cached credentials for one profile
+  radosgw-assume doctor -p myprofile                     # Run preflight diagnostics for a profile
+  radosgw-assume doctor --env -v                         # Diagnose environment configuration verbosely
   eval "$(radosgw-assume --verbose)"                     # Export with detailed diagnostics
 
 Security:
@@ -311,6 +315,18 @@ env \
 AWS reruns the command when credentials need refreshing and does not persistently cache external process credentials. Long-running SDK and IDE processes can reuse credentials until refresh, but repeated one-shot AWS CLI invocations may authenticate repeatedly; use `exec` or `shell` for that workflow.
 
 Browser authentication is recommended for GUI IDE integrations because it can open the provider automatically without terminal output. Device authentication works when the calling application has a controlling terminal where the verification URL and code can be displayed.
+
+### Preflight Diagnostics
+
+Use `doctor` to validate configuration, TLS/CA bundles, OIDC discovery, browser callback port availability, token sources, and RadosGW endpoint reachability without printing secrets or starting an interactive login:
+
+```bash
+radosgw-assume doctor -p myprofile
+radosgw-assume doctor --env -v
+radosgw-assume doctor -c /path/to/config -p myprofile
+```
+
+`doctor` exits with `0` when all checks pass (or only produce warnings such as `radosgw_ssl_verify=false`) and `1` when any check fails.
 
 ## Key Features
 

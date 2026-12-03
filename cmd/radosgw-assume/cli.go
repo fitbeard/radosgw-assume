@@ -11,6 +11,7 @@ import (
 	"github.com/fitbeard/radosgw-assume/internal/config"
 	"github.com/fitbeard/radosgw-assume/internal/credentialcache"
 	"github.com/fitbeard/radosgw-assume/internal/credentials"
+	"github.com/fitbeard/radosgw-assume/internal/doctor"
 	"github.com/fitbeard/radosgw-assume/internal/ui"
 
 	"gopkg.in/ini.v1"
@@ -36,6 +37,7 @@ type cliRunner struct {
 	inspectCache          func() (credentialcache.Summary, error)
 	clearCache            func() (credentialcache.ClearResult, error)
 	clearCacheProfile     func(string) (credentialcache.ClearResult, error)
+	runDoctor             func(context.Context, doctor.Options) doctor.Report
 	openTerminal          func() (io.WriteCloser, error)
 	getenv                func(string) string
 	environ               func() []string
@@ -59,6 +61,7 @@ func newCLIRunner(stdout, stderr io.Writer) *cliRunner {
 		inspectCache:           credentialcache.Inspect,
 		clearCache:             credentialcache.Clear,
 		clearCacheProfile:      credentialcache.ClearProfile,
+		runDoctor:              doctor.Run,
 		openTerminal:           openControllingTerminal,
 		getenv:                 os.Getenv,
 		environ:                os.Environ,
@@ -93,6 +96,10 @@ func (r *cliRunner) runContext(ctx context.Context, program string, args []strin
 	profile, exitCode := r.loadCLIProfile(options)
 	if profile == nil {
 		return exitCode
+	}
+
+	if options.action == actionDoctor {
+		return r.runDoctorAction(ctx, options, profile)
 	}
 
 	result, err := r.acquireCredentials(ctx, options, profile)

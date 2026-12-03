@@ -18,6 +18,7 @@ import (
 	"github.com/fitbeard/radosgw-assume/internal/config"
 	"github.com/fitbeard/radosgw-assume/internal/credentialcache"
 	"github.com/fitbeard/radosgw-assume/internal/credentials"
+	"github.com/fitbeard/radosgw-assume/internal/doctor"
 	"github.com/fitbeard/radosgw-assume/internal/ui"
 
 	"gopkg.in/ini.v1"
@@ -1366,6 +1367,66 @@ func TestCLIRunnerExportFormatsAndTerminalGuard(t *testing.T) {
 		}
 		if strings.Contains(stdout.String(), "eval ") {
 			t.Errorf("stdout = %q, must not emit POSIX eval deferral for fish format", stdout.String())
+		}
+	})
+}
+
+func TestCLIRunnerDoctorAction(t *testing.T) {
+	t.Run("passing doctor report exits 0", func(t *testing.T) {
+		runner, stdout, stderr := newTestCLIRunner(t)
+		runner.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
+		runner.getProfile = func(name string, _ *ini.File) (*config.ProfileConfig, error) {
+			return &config.ProfileConfig{
+				EndpointURL: "https://storage.example.com",
+				RoleArn:     "arn:aws:iam:::role/ReadOnly",
+			}, nil
+		}
+		var gotOptions doctor.Options
+		runner.runDoctor = func(_ context.Context, options doctor.Options) doctor.Report {
+			gotOptions = options
+			return doctor.Report{
+				Target: "profile 'prod'",
+				Checks: []doctor.CheckResult{
+					{Name: "config", Status: doctor.StatusPass, Summary: "ok", Details: []string{"detail=1"}},
+				},
+			}
+		}
+
+		exitCode := runner.run("radosgw-assume", []string{"doctor", "-p", "prod", "-v"})
+		if exitCode != 0 {
+			t.Fatalf("run() exitCode = %d, want 0 (stderr=%q)", exitCode, stderr.String())
+		}
+		if gotOptions.ProfileName != "prod" || gotOptions.UseEnv {
+			t.Errorf("unexpected doctor options: %+v", gotOptions)
+		}
+		if !strings.Contains(stdout.String(), "[PASS] config: ok") || !strings.Contains(stdout.String(), "detail=1") {
+			t.Errorf("unexpected doctor stdout:\n%s", stdout.String())
+		}
+	})
+
+	t.Run("failing doctor report exits 1", func(t *testing.T) {
+		runner, stdout, stderr := newTestCLIRunner(t)
+		runner.loadEnvConfig = func() (*config.ProfileConfig, error) {
+			return &config.ProfileConfig{EndpointURL: "https://storage.example.com", RoleArn: "arn:aws:iam:::role/ReadOnly"}, nil
+		}
+		runner.runDoctor = func(_ context.Context, options doctor.Options) doctor.Report {
+			if !options.UseEnv || options.ProfileName != "env" {
+				t.Errorf("unexpected env doctor options: %+v", options)
+			}
+			return doctor.Report{
+				Target: "environment configuration (--env)",
+				Checks: []doctor.CheckResult{
+					{Name: "endpoint", Status: doctor.StatusFail, Summary: "connection refused"},
+				},
+			}
+		}
+
+		exitCode := runner.run("radosgw-assume", []string{"doctor", "--env"})
+		if exitCode != 1 {
+			t.Fatalf("run() exitCode = %d, want 1 (stderr=%q)", exitCode, stderr.String())
+		}
+		if !strings.Contains(stdout.String(), "[FAIL] endpoint: connection refused") {
+			t.Errorf("unexpected doctor stdout:\n%s", stdout.String())
 		}
 	})
 }

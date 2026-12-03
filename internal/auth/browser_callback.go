@@ -113,6 +113,21 @@ func listenOnCallbackPorts(host string, ports ...int) ([]net.Listener, int, erro
 	return nil, 0, errors.Join(listenErrors...)
 }
 
+// CheckCallbackPortAvailability checks whether the configured browser callback
+// port (or the default primary/fallback port pair when callbackPort is 0) can
+// be bound on localhost and immediately releases the test listeners.
+func CheckCallbackPortAvailability(callbackPort int) (int, error) {
+	options := OIDCOptions{CallbackPort: callbackPort}
+	listeners, boundPort, err := listenOnCallbackPorts(callbackListenHost, callbackPorts(options)...)
+	if err != nil {
+		return 0, formatCallbackStartupError(options, err)
+	}
+	for _, listener := range listeners {
+		_ = listener.Close()
+	}
+	return boundPort, nil
+}
+
 func listenOnCallbackPort(host string, port int) ([]net.Listener, int, error) {
 	if host == callbackListenHost {
 		return listenLoopbackPort(port)

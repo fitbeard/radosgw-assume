@@ -260,6 +260,26 @@ func TestParseCLIArguments(t *testing.T) {
 			args: []string{"cache", "status", "--help"},
 			want: cliOptions{action: actionHelp, sessionDuration: time.Hour},
 		},
+		{
+			name: "doctor default",
+			args: []string{"doctor"},
+			want: cliOptions{action: actionDoctor, sessionDuration: time.Hour},
+		},
+		{
+			name: "doctor profile verbose config",
+			args: []string{"doctor", "-p", "prod", "-c", "/tmp/aws.ini", "-v"},
+			want: cliOptions{action: actionDoctor, profileName: "prod", configFile: "/tmp/aws.ini", verbose: true, sessionDuration: time.Hour},
+		},
+		{
+			name: "doctor env",
+			args: []string{"doctor", "--env", "--verbose"},
+			want: cliOptions{action: actionDoctor, useEnv: true, verbose: true, sessionDuration: time.Hour},
+		},
+		{
+			name: "doctor help",
+			args: []string{"doctor", "--help"},
+			want: cliOptions{action: actionHelp, sessionDuration: time.Hour},
+		},
 	}
 
 	for _, tt := range tests {
@@ -335,6 +355,11 @@ func TestParseCLIArgumentsErrors(t *testing.T) {
 		{name: "cache command unknown", args: []string{"cache", "prune"}, wantMessage: "unknown cache command 'prune'"},
 		{name: "cache status argument", args: []string{"cache", "status", "extra"}, wantMessage: "unexpected cache argument 'extra'"},
 		{name: "cache clear flag", args: []string{"cache", "clear", "--verbose"}, wantMessage: "unexpected cache argument '--verbose'"},
+		{name: "doctor env and profile", args: []string{"doctor", "--env", "-p", "prod"}, wantMessage: "--env and --profile cannot be used together"},
+		{name: "doctor env and config", args: []string{"doctor", "--env", "-c", "/tmp/aws.ini"}, wantMessage: "--env and --config cannot be used together"},
+		{name: "doctor duplicate profile", args: []string{"doctor", "-p", "a", "-p", "b"}, wantMessage: "profile flag specified more than once"},
+		{name: "doctor unknown flag", args: []string{"doctor", "--format", "json"}, wantMessage: "unexpected doctor argument '--format'"},
+		{name: "doctor positional arg", args: []string{"doctor", "prod"}, wantMessage: "unexpected doctor argument 'prod'"},
 	}
 
 	for _, tt := range tests {

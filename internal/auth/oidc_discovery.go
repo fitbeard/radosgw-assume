@@ -7,7 +7,46 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/fitbeard/radosgw-assume/internal/config"
 )
+
+// OIDCDiscoveryInfo contains validated OIDC discovery endpoints for diagnostics.
+type OIDCDiscoveryInfo struct {
+	Issuer                      string
+	AuthorizationEndpoint       string
+	DeviceAuthorizationEndpoint string
+	TokenEndpoint               string
+}
+
+// DiscoverOIDC fetches and validates OIDC discovery metadata for the configured
+// authentication flow (browser or device).
+func DiscoverOIDC(ctx context.Context, client *http.Client, providerURL string, authType config.AuthType) (OIDCDiscoveryInfo, error) {
+	issuer, _, err := normalizeOIDCIssuer(providerURL)
+	if err != nil {
+		return OIDCDiscoveryInfo{}, err
+	}
+	endpoints, err := discoverOIDCEndpoints(ctx, client, providerURL)
+	if err != nil {
+		return OIDCDiscoveryInfo{}, err
+	}
+	switch authType {
+	case config.AuthTypeBrowser:
+		if err := endpoints.validateBrowserFlow(); err != nil {
+			return OIDCDiscoveryInfo{}, err
+		}
+	case config.AuthTypeDevice:
+		if err := endpoints.validateDeviceFlow(); err != nil {
+			return OIDCDiscoveryInfo{}, err
+		}
+	}
+	return OIDCDiscoveryInfo{
+		Issuer:                      issuer,
+		AuthorizationEndpoint:       endpoints.authorization,
+		DeviceAuthorizationEndpoint: endpoints.deviceAuthorization,
+		TokenEndpoint:               endpoints.token,
+	}, nil
+}
 
 type oidcEndpoints struct {
 	authorization       string
