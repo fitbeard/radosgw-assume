@@ -1,99 +1,33 @@
 # radosgw-assume
 
-A modern CLI tool that enables seamless AWS role assumption for **Ceph RadosGW** (RADOS Gateway) using **OpenID Connect (OIDC)** authentication. This tool bridges the gap between cloud-native OIDC identity providers and Ceph's S3-compatible storage, providing secure, temporary AWS credentials without managing long-lived access keys.
+CLI tool for obtaining temporary S3 credentials from **Ceph RadosGW** STS using **OpenID Connect (OIDC)** authentication (`AssumeRoleWithWebIdentity`).
 
-## What is radosgw-assume?
+It authenticates against an OIDC provider (Keycloak, GitHub Actions, Kubernetes, etc.), exchanges the token with RadosGW's STS endpoint, and delivers short-lived AWS credentials via shell exports, `exec`, an authenticated subshell, or AWS `credential_process`.
 
-**radosgw-assume** is a specialized authentication tool designed for **Ceph RadosGW environments** that have been configured with OIDC integration. It automates the complex process of:
-
-1. **OIDC Authentication** - Authenticating with your identity provider (Keycloak, GitHub Actions, etc.)
-2. **STS Token Exchange** - Converting OIDC tokens to temporary AWS credentials via RadosGW's STS endpoint
-3. **Credential Management** - Providing ready-to-use AWS credentials for S3 operations
-
-## Why radosgw-assume?
-
-### The Challenge
-
-Ceph RadosGW supports OIDC for authentication, but the integration workflow is complex:
-
-- Multiple authentication flows (device, browser, token-based)
-- PKCE security requirements for device and browser flows
-- Complex STS AssumeRoleWithWebIdentity calls
-- Credential formatting for AWS SDK compatibility
-- Session duration management
-
-### The Solution
-
-**radosgw-assume** abstracts this complexity into a simple, secure CLI tool that:
-
-- ✅ **Supports multiple OIDC flows** - Device flow for CI/CD, browser flow for interactive use
-- ✅ **Handles security properly** - PKCE, state validation, secure token storage
-- ✅ **Works everywhere** - CI/CD pipelines, developer workstations, shell scripts
-- ✅ **Shell integration** - Export credentials, run one command, or start an authenticated shell
-- ✅ **Zero long-lived secrets** - All credentials are temporary and auto-expire
-
-## What Does It Do?
-
-### Core Functionality
-
-**radosgw-assume** performs secure credential acquisition through this workflow:
-
-```ini
-┌─────────────────┐    ┌─────────────────────┐    ┌──────────────────┐
-│   radosgw-      │    │   OIDC Provider     │    │   RadosGW STS    │
-│   assume        │    │   (Keycloak/GitHub) │    │   Endpoint       │
-└─────────────────┘    └─────────────────────┘    └──────────────────┘
-         │                        │                        │
-         │ 1. Initiate Auth       │                        │
-         ├───────────────────────▶│                        │
-         │                        │                        │
-         │ 2. Device/Browser      │                        │
-         │    Flow                │                        │
-         │◀───────────────────────┤                        │
-         │                        │                        │
-         │ 3. OIDC Token          │                        │
-         │◀───────────────────────┤                        │
-         │                        │                        │
-         │ 4. AssumeRoleWithWebIdentity                    │
-         ├────────────────────────────────────────────────▶│
-         │                        │                        │
-         │ 5. Temporary AWS Credentials                    │
-         │◀────────────────────────────────────────────────┤
-         │                        │                        │
-         │ 6. Export or Run Command                        │
-         │                        │                        │
+```text
+┌────────────────┐    ┌─────────────────────┐    ┌──────────────────┐
+│ radosgw-assume │    │   OIDC Provider     │    │   RadosGW STS    │
+│                │    │  (Keycloak/GitHub)  │    │   Endpoint       │
+└───────┬────────┘    └──────────┬──────────┘    └────────┬─────────┘
+        │  1. Initiate Auth      │                        │
+        ├───────────────────────▶│                        │
+        │  2. Device/Browser     │                        │
+        │     Flow (PKCE)        │                        │
+        │◀───────────────────────┤                        │
+        │  3. OIDC Token         │                        │
+        │◀───────────────────────┤                        │
+        │  4. AssumeRoleWithWebIdentity                   │
+        ├────────────────────────────────────────────────▶│
+        │  5. Temporary AWS Credentials                   │
+        │◀────────────────────────────────────────────────┤
+        │  6. Export / Exec / Shell / credential-process  │
 ```
 
-### Supported Authentication Flows
+## Authentication Flows
 
-1. **Device Flow** (Default)
-   - Perfect for headless environments
-   - User completes authorization on separate device
-   - PKCE-protected device authorization and token polling
-   - RFC 8628 compliant
-
-2. **Browser Flow with PKCE**
-   - Interactive desktop authentication
-   - Secure authorization code flow with PKCE (RFC 7636)
-   - Local callback server for token exchange
-
-3. **Token-Based**
-   - Perfect for CI/CD pipelines
-   - Use pre-existing OIDC tokens
-   - Ideal for environments where tokens are externally managed
-
-### Output Format
-
-**radosgw-assume** provides credentials in shell export format:
-
-```bash
-export AWS_ACCESS_KEY_ID='AKIAI...'
-export AWS_SECRET_ACCESS_KEY='wJalr...'
-export AWS_SESSION_TOKEN='AQoD...'
-export AWS_PROFILE='myprofile'
-export AWS_CREDENTIAL_EXPIRATION='2024-12-11T15:30:00Z'
-export AWS_SESSION_EXPIRATION='2024-12-11T15:30:00Z'
-```
+- **Device flow (`device`, default)**: RFC 8628 device authorization with PKCE for headless terminals and SSH sessions. Optional terminal QR code via `--qr` or `radosgw_oidc_device_qr = true`.
+- **Browser flow (`browser`)**: Interactive authorization code flow with PKCE (RFC 7636) using a local `localhost` callback server (default port `8080`, fallback `18088`, configurable via `radosgw_oidc_callback_port`).
+- **Token flow (`token`)**: Uses an externally issued OIDC JWT from `RADOSGW_OIDC_TOKEN`, `RADOSGW_OIDC_TOKEN_FILE`, or profile `radosgw_oidc_token_file` / `web_identity_token_file` for CI/CD and Kubernetes workloads.
 
 ## Installation
 
@@ -105,7 +39,7 @@ brew install fitbeard/radosgw-assume/radosgw-assume
 
 ### Binary Download
 
-Download the latest release from [GitHub Releases](https://github.com/fitbeard/radosgw-assume/releases) and extract to your PATH.
+Download the latest release from [GitHub Releases](https://github.com/fitbeard/radosgw-assume/releases) and place the binary on your `PATH`.
 
 ## Quick Start
 
@@ -204,20 +138,29 @@ Environment Variables (when using -e/--env):
 
 Configuration:
   Edit ~/.aws/config with RadosGW and OIDC settings
+  See documentation and configuration format details at https://github.com/fitbeard/radosgw-assume
 ```
 
 ### Export Credentials Into the Current Shell
 
-Use either `eval` or `source` to install the generated credential exports in the current shell:
+Use `eval` or `source` to install POSIX shell exports in the current shell:
 
 ```bash
 eval "$(radosgw-assume)"
 source <(radosgw-assume)
 ```
 
-For safety, a direct terminal invocation such as `radosgw-assume -p myprofile` stops before authentication instead of displaying credentials in terminal scrollback. This applies only when stdout is a terminal; `eval`, `source`, and explicit redirection continue to receive the generated exports. To display credentials anyway, opt in explicitly with `radosgw-assume --show-credentials -p myprofile` or `radosgw-assume --show-credentials --env`.
+Other output formats are available via `-f` / `--format`:
 
-Both forms support interactive profile selection (displaying each profile's auth type, endpoint host, role name, and warm cache TTL with `/` filtering) and all regular options. Select a profile directly when interaction is not needed:
+```bash
+radosgw-assume -f fish -p myprofile | source   # Fish shell (set -gx)
+radosgw-assume -f dotenv -p myprofile > .env   # KEY=VALUE for Docker / Compose / CI
+radosgw-assume -f json -p myprofile | jq .     # Structured JSON
+```
+
+For safety, a direct terminal invocation such as `radosgw-assume -p myprofile` stops before authentication instead of printing credentials to terminal scrollback. This guard applies across all export formats whenever stdout is a terminal; `eval`, `source`, pipes, and file redirection work normally. To print credentials to a terminal anyway, pass `--show-credentials`.
+
+Omitting `-p` opens an interactive profile selector displaying each profile's auth type, endpoint host, role name, and warm cache TTL, with `/` fuzzy filtering. Specify `-p` directly when interaction is not needed:
 
 ```bash
 eval "$(radosgw-assume -p myprofile)"
@@ -236,7 +179,7 @@ Use `exec` when credentials are needed for one command only:
 radosgw-assume exec -p myprofile -- aws s3 ls
 ```
 
-Everything after `--` is executed with temporary AWS credentials and `AWS_ENDPOINT_URL` in its environment. The source OIDC token is not passed to the command. The parent shell is unchanged, and the command receives the terminal directly with its original exit status and signal behavior. Omit `-p` to select a profile interactively, or use environment configuration:
+Everything after `--` is executed with temporary AWS credentials and `AWS_ENDPOINT_URL` in its environment. The source OIDC token and token file variable are stripped before executing the child command. The parent shell is unchanged, and the command receives the terminal directly with its original exit status and signal behavior. Omit `-p` to select a profile interactively, or use environment configuration:
 
 ```bash
 radosgw-assume exec -- aws s3 ls
@@ -253,7 +196,7 @@ radosgw-assume shell -p myprofile
 
 The command starts an interactive instance of `$SHELL` (or `/bin/sh` when `$SHELL` is unset) and leaves the parent shell unchanged. Type `exit` or press Ctrl+D to return. Bash, Zsh, POSIX SH, Ksh, and Fish prompts are marked with the active profile; Powerlevel10k receives a native prompt segment. Existing shell configuration and themes are loaded normally and are never modified on disk. Use `--no-prompt` to retain the original prompt.
 
-The inner shell receives the same temporary AWS environment as `exec`, plus `RADOSGW_ASSUME_SHELL=1`, `RADOSGW_ASSUME_PROFILE`, and `RADOSGW_ASSUME_PROMPT_LABEL` so prompts and scripts can identify it. The source OIDC token is not passed to the shell. Omit `-p` to select a profile interactively, or use `--env` for environment configuration.
+The inner shell receives the same temporary AWS environment as `exec`, plus `RADOSGW_ASSUME_SHELL=1`, `RADOSGW_ASSUME_PROFILE`, and `RADOSGW_ASSUME_PROMPT_LABEL` so prompts and scripts can identify it. Omit `-p` to select a profile interactively, or use `--env` for environment configuration.
 
 ### Use as an AWS Process Credential Provider
 
@@ -277,7 +220,7 @@ radosgw-assume cache clear
 radosgw-assume cache clear -p assume-device
 ```
 
-Clearing the cache forces the next `credential-process` request to authenticate again. Expired, malformed, and incomplete entries are removed automatically whenever the credential cache is used. Cache inspection is read-only and reports entry counts, the cache directory, and non-secret profile expiration metadata (profile name, remaining TTL, and endpoint URL).
+Clearing the cache forces the next invocation for that profile to authenticate again. Expired, malformed, and incomplete entries are removed automatically whenever the credential cache is used. Cache inspection is read-only and reports entry counts, the cache directory, and non-secret profile expiration metadata (profile name, remaining TTL, and endpoint URL).
 
 Configure a separate AWS consumer profile. Do not add `credential_process` to the RadosGW authentication profile itself: its `role_arn` and `source_profile` keys have different meanings to AWS tooling.
 
@@ -318,7 +261,7 @@ env \
   aws s3 ls
 ```
 
-AWS reruns the command when credentials need refreshing and does not persistently cache external process credentials. Long-running SDK and IDE processes can reuse credentials until refresh, but repeated one-shot AWS CLI invocations may authenticate repeatedly; use `exec` or `shell` for that workflow.
+AWS CLI and SDKs invoke `credential_process` whenever they need credentials and do not cache the output on disk themselves, so `radosgw-assume` serves repeated one-shot calls from its own credential cache until the renewal window unless `--no-cache` is passed.
 
 Browser authentication is recommended for GUI IDE integrations because it can open the provider automatically without terminal output. Device authentication works when the calling application has a controlling terminal where the verification URL and code can be displayed.
 
@@ -342,7 +285,7 @@ Use `status` to inspect the currently exported shell environment offline without
 radosgw-assume status
 ```
 
-It reports the active profile (`RADOSGW_ASSUME_PROFILE` / `AWS_PROFILE`), whether you are inside `radosgw-assume shell`, `AWS_ENDPOINT_URL`, credential presence, and remaining TTL from `AWS_CREDENTIAL_EXPIRATION` / `AWS_SESSION_EXPIRATION`. It exits `0` when temporary credentials are present and valid, and `1` when credentials are missing, incomplete, or expired—making it easy to use in shell scripts or prompt hooks.
+It reports the active profile (`RADOSGW_ASSUME_PROFILE` / `AWS_PROFILE`), whether you are inside `radosgw-assume shell`, `AWS_ENDPOINT_URL`, credential presence, and remaining TTL from `AWS_CREDENTIAL_EXPIRATION` / `AWS_SESSION_EXPIRATION`. It exits `0` when temporary credentials are present and valid, and `1` when credentials are missing, incomplete, or expired, which makes it usable in shell scripts and prompt hooks.
 
 ### Shell Completions
 
@@ -383,7 +326,7 @@ radosgw-assume completion zsh > "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/completi
 radosgw-assume completion zsh > "$(brew --prefix)/share/zsh/site-functions/_radosgw-assume"
 ```
 
-> Avoid writing directly to `${fpath[1]}`—on setups like Oh My Zsh, the first entry in `$fpath` is often a plugin directory (for example `~/.oh-my-zsh/plugins/git`) rather than a user completions directory.
+> Avoid writing directly to `${fpath[1]}`. On setups like Oh My Zsh, the first entry in `$fpath` is often a plugin directory (for example `~/.oh-my-zsh/plugins/git`) rather than a user completions directory.
 
 #### Fish
 
@@ -396,59 +339,21 @@ mkdir -p ~/.config/fish/completions
 radosgw-assume completion fish > ~/.config/fish/completions/radosgw-assume.fish
 ```
 
-## Key Features
-
-### 🔐 **Security First**
-
-- No long-lived credentials stored
-- PKCE for device and browser flows
-- Secure token handling
-- Automatic credential expiration
-
-### 🚀 **Developer Experience**
-
-- CI/CD pipeline friendly
-- Zero-configuration for common setups
-- Shell integration for immediate use
-- Verbose mode for debugging
-- Clean shell export format
-
-### 🔧 **Flexibility**
-
-- Standards-based provider support through OIDC Discovery
-- Multiple authentication flows
-- Configurable session durations
-- Environment variable override
-
-## Who Should Use This?
-
-### Development Teams
-
-- **Ceph RadosGW users** who need temporary S3 credentials
-- **Cloud developers** working with OIDC-integrated storage
-- **DevOps engineers** building secure CI/CD pipelines
-
-### Use Cases
-
-- **Application Development** - Secure S3 access without embedded credentials
-- **Backup Solutions** - Secure backup storage with time-limited access
-- **CI/CD Automation** - Pipeline access to artifact storage
-- **Developer Workstations** - Personal development environment setup
-
 ## Configuration
 
 ### AWS Config File
 
-Add RadosGW profiles to your `~/.aws/config`:
+Add RadosGW profiles to `~/.aws/config` (or pass `-c FILE` / set `AWS_CONFIG_FILE`):
 
 ```ini
 [profile base]
 radosgw_oidc_provider    = https://keycloak.example.com/realms/myrealm
 radosgw_oidc_client_id   = rgw-client-public
 radosgw_oidc_auth_type   = device
-radosgw_oidc_scope       = openid offline_access
+radosgw_oidc_scope       = openid
 radosgw_oidc_pkce_method = S256
-radosgw_ssl_verify       = false
+# ca_bundle              = /path/to/ca-bundle.pem  # Optional: custom PEM CA bundle
+# radosgw_ssl_verify     = false                   # Testing only; defaults to true
 
 [profile assume-device]
 source_profile         = base
@@ -474,7 +379,6 @@ radosgw_oidc_client_id   = rgw-client-public
 radosgw_oidc_auth_type   = device
 radosgw_oidc_token_type  = access_token  # Optional: access_token (default) or id_token
 radosgw_oidc_pkce_method = S256
-radosgw_ssl_verify       = false
 role_arn                 = arn:aws:iam:::role/examples/KeycloakExample
 role_session_name        = my-custom-session
 duration_seconds         = 7200          # Optional: 15m-12h (or alias radosgw_session_duration = 2h; overridden by -d/--duration)
@@ -486,18 +390,11 @@ web_identity_token_file = /var/run/secrets/kubernetes.io/serviceaccount/token
 role_arn                = arn:aws:iam:::role/examples/KubernetesExample
 ```
 
-`radosgw_oidc_provider` is the provider's issuer URL, not an authorization or token endpoint. For browser and device authentication, `radosgw-assume` loads `${issuer}/.well-known/openid-configuration`, verifies that the returned issuer matches, and uses the advertised endpoints. Browser authentication requires `authorization_endpoint` and `token_endpoint`; device authentication additionally requires `device_authorization_endpoint`. Token-based authentication does not perform discovery and reads the token from `RADOSGW_OIDC_TOKEN`, `RADOSGW_OIDC_TOKEN_FILE`, or a profile `radosgw_oidc_token_file` / `web_identity_token_file` path (re-read on each invocation so rotated tokens such as Kubernetes projected service account tokens automatically invalidate cached `credential-process` credentials).
-
-## RadosGW and OIDC Provider Setup
-
-- **[RadosGW STS Configuration](docs/radosgw-setup.md)** - How to configure RadosGW for OIDC authentication
-- **[Keycloak](docs/keycloak-setup.md)** - Keycloak configuration
-- **[GitHub Actions](docs/github-actions.md)** - Using GitHub's OIDC provider
-- **[Kubernetes](docs/kubernetes-setup.md)** - Kubernetes configuration
+`radosgw_oidc_provider` is the provider's issuer URL, not an authorization or token endpoint. For browser and device authentication, `radosgw-assume` loads `${issuer}/.well-known/openid-configuration`, verifies that the returned issuer matches, and uses the advertised endpoints. Browser authentication requires `authorization_endpoint` and `token_endpoint`; device authentication additionally requires `device_authorization_endpoint`. Token-based authentication does not perform discovery and reads the token from `RADOSGW_OIDC_TOKEN`, `RADOSGW_OIDC_TOKEN_FILE`, or a profile `radosgw_oidc_token_file` / `web_identity_token_file` path (re-read on each invocation so rotated tokens such as Kubernetes projected service account tokens automatically invalidate cached credentials).
 
 ### Environment Variables
 
-For configuration-free operation:
+For configuration-free operation with `-e` / `--env`:
 
 ```bash
 export AWS_ENDPOINT_URL="https://storage.example.com"
@@ -518,13 +415,20 @@ export RADOSGW_SSL_VERIFY="true"              # Optional
 export AWS_CA_BUNDLE="/path/to/ca-bundle.pem" # Optional: custom PEM CA bundle
 ```
 
+## RadosGW and OIDC Provider Setup
+
+- **[RadosGW STS Configuration](docs/radosgw-setup.md)** - How to configure RadosGW for OIDC authentication
+- **[Keycloak](docs/keycloak-setup.md)** - Keycloak configuration
+- **[GitHub Actions](docs/github-actions.md)** - Using GitHub's OIDC provider
+- **[Kubernetes](docs/kubernetes-setup.md)** - Kubernetes configuration
+
 ## Examples
 
 ### Development Workflow
 
 ```bash
 # Set up your profile once
-cat >> ~/.aws/config << EOF
+cat >> ~/.aws/config << 'EOF'
 [profile myproject]
 endpoint_url = https://storage.company.com
 radosgw_oidc_provider = https://sso.company.com/realms/engineering
@@ -534,7 +438,7 @@ EOF
 
 source <(radosgw-assume)
 
-# Get credentials and start working
+# Run AWS CLI commands with the assumed role
 aws s3 ls
 ```
 
@@ -545,7 +449,7 @@ aws s3 ls
 - name: Upload to S3
   env:
     GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    RADOSGW_ASSUME_RELEASE: "v2.0.0"
+    RADOSGW_ASSUME_RELEASE: "v2.0.5"
     AWS_ENDPOINT_URL: https://storage.example.com
     RADOSGW_ROLE_ARN: "arn:aws:iam:::role/examples/GitHubExample"
     RADOSGW_OIDC_AUTH_TYPE: token
@@ -556,10 +460,9 @@ aws s3 ls
       --repo fitbeard/radosgw-assume \
       --pattern "*linux-amd64*"
 
-    tar -zxf radosgw-assume-${RADOSGW_ASSUME_RELEASE}-linux-amd64.tar.gz
+    tar -zxf "radosgw-assume-${RADOSGW_ASSUME_RELEASE}-linux-amd64.tar.gz"
 
-    eval "$(./radosgw-assume -e)"
-    aws s3 sync ./artifacts s3://deployment-bucket/
+    ./radosgw-assume exec -e -- aws s3 sync ./artifacts s3://deployment-bucket/
 ```
 
 ## Performance Benchmarks

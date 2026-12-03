@@ -17,7 +17,9 @@ Valid Redirect URIs:
   - http://localhost:8080/callback
   - http://localhost:18088/callback
   - io.cyberduck:oauth # For CyberDuck
-Web Origins: http://localhost:8080
+Web Origins:
+  - http://localhost:8080
+  - http://localhost:18088
 Access Type: public
 Standard Flow: true
 Direct Access Grants: false
@@ -61,7 +63,7 @@ python3 scripts/manage_oidc_provider.py \
        https://storage.example.com \
        https://keycloak.example.com/realms/myrealm \
        YOUR-ADMIN-USER_KEY_ID YOUR-ADMIN-USER_ACCESS_KEY \
-       client_ids_keycloak.txt \
+       scripts/client_ids_keycloak.txt \
        thumbprints_keycloak.txt \
        true
 ```
