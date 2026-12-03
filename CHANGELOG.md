@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1](https://github.com/fitbeard/radosgw-assume/compare/v2.1.0...v2.1.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* fix zsh completion autoloading when installed as _radosgw-assume on fpath ([#176](https://github.com/fitbeard/radosgw-assume/issues/176)) ([7bd3b7a](https://github.com/fitbeard/radosgw-assume/commit/7bd3b7aadeded87c0f62b94627ac4e2dfba93b67))
+
 ## [2.1.0](https://github.com/fitbeard/radosgw-assume/compare/v2.0.5...v2.1.0) (2026-12-03)
 
 
