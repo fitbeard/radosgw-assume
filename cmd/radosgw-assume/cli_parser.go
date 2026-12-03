@@ -23,6 +23,8 @@ const (
 	actionCacheClear
 	actionDoctor
 	actionStatus
+	actionCompletion
+	actionCompleteProfiles
 )
 
 type cliOptions struct {
@@ -33,6 +35,7 @@ type cliOptions struct {
 	useEnv             bool
 	showCredentials    bool
 	exportFormat       ui.ExportFormat
+	completionShell    completionShell
 	sessionDuration    time.Duration
 	sessionDurationSet bool
 	sessionName        string
@@ -53,6 +56,10 @@ func parseCLIArguments(program string, args []string) (cliOptions, error) {
 			return parseDoctorArguments(program, args[1:])
 		case "status":
 			return parseStatusArguments(program, args[1:])
+		case "completion":
+			return parseCompletionArguments(program, args[1:])
+		case "__complete-profiles":
+			return parseCompleteProfilesArguments(program, args[1:])
 		case "exec":
 			return parseExecArguments(program, args[1:])
 		case "shell":
@@ -469,6 +476,55 @@ func parseStatusArguments(program string, args []string) (cliOptions, error) {
 		return newCLIOptions(actionHelp), nil
 	}
 	return cliOptions{}, fmt.Errorf("unexpected status argument '%s'\nUsage: %s status", args[0], program)
+}
+
+func parseCompletionArguments(program string, args []string) (cliOptions, error) {
+	if len(args) == 0 {
+		return cliOptions{}, fmt.Errorf("completion requires a shell name\nUsage: %s completion <bash|zsh|fish>", program)
+	}
+	if args[0] == "-h" || args[0] == "--help" {
+		if len(args) == 1 {
+			return newCLIOptions(actionHelp), nil
+		}
+		return cliOptions{}, fmt.Errorf("unexpected completion argument '%s'\nUsage: %s completion <bash|zsh|fish>", args[1], program)
+	}
+	shell, err := parseCompletionShell(args[0])
+	if err != nil {
+		return cliOptions{}, fmt.Errorf("%w\nUsage: %s completion <bash|zsh|fish>", err, program)
+	}
+	if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") {
+		return newCLIOptions(actionHelp), nil
+	}
+	if len(args) > 1 {
+		return cliOptions{}, fmt.Errorf("unexpected completion argument '%s'\nUsage: %s completion <bash|zsh|fish>", args[1], program)
+	}
+	options := newCLIOptions(actionCompletion)
+	options.completionShell = shell
+	return options, nil
+}
+
+func parseCompleteProfilesArguments(program string, args []string) (cliOptions, error) {
+	options := newCLIOptions(actionCompleteProfiles)
+	for index := 0; index < len(args); index++ {
+		flagName, inlineValue, hasInlineValue := splitOptionArgument(args[index])
+		switch flagName {
+		case "-c", "--config":
+			if options.configFile != "" {
+				return cliOptions{}, fmt.Errorf("config flag specified more than once\nUsage: %s __complete-profiles [-c FILE]", program)
+			}
+			configFile, ok := optionValue(args, &index, inlineValue, hasInlineValue, true)
+			if !ok {
+				return cliOptions{}, fmt.Errorf("config flag requires a value\nUsage: %s __complete-profiles [-c FILE]", program)
+			}
+			if configFile == "" {
+				return cliOptions{}, fmt.Errorf("config file path cannot be empty")
+			}
+			options.configFile = configFile
+		default:
+			return cliOptions{}, fmt.Errorf("unexpected __complete-profiles argument '%s'", args[index])
+		}
+	}
+	return options, nil
 }
 
 func newCLIOptions(action cliAction) cliOptions {

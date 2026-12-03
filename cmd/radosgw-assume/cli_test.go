@@ -1471,6 +1471,53 @@ func TestCLIRunnerStatusAction(t *testing.T) {
 	})
 }
 
+func TestCLIRunnerCompletionActions(t *testing.T) {
+	t.Run("completion emits script for shell", func(t *testing.T) {
+		runner, stdout, stderr := newTestCLIRunner(t)
+		exitCode := runner.run("radosgw-assume", []string{"completion", "zsh"})
+		if exitCode != 0 {
+			t.Fatalf("run() exitCode = %d, want 0 (stderr=%q)", exitCode, stderr.String())
+		}
+		if !strings.Contains(stdout.String(), "#compdef radosgw-assume") {
+			t.Errorf("unexpected zsh completion output:\n%s", stdout.String())
+		}
+	})
+
+	t.Run("__complete-profiles lists sorted profiles from default config", func(t *testing.T) {
+		runner, stdout, stderr := newTestCLIRunner(t)
+		runner.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
+		runner.getProfiles = func(*ini.File) []string { return []string{"dev", "prod"} }
+
+		exitCode := runner.run("radosgw-assume", []string{"__complete-profiles"})
+		if exitCode != 0 {
+			t.Fatalf("run() exitCode = %d, want 0 (stderr=%q)", exitCode, stderr.String())
+		}
+		if stdout.String() != "dev\nprod\n" {
+			t.Errorf("stdout = %q, want %q", stdout.String(), "dev\nprod\n")
+		}
+	})
+
+	t.Run("__complete-profiles respects -c config path and fails silently on error", func(t *testing.T) {
+		runner, stdout, stderr := newTestCLIRunner(t)
+		var loadedPath string
+		runner.loadAWSConfigFromPath = func(path string) (*ini.File, error) {
+			loadedPath = path
+			return nil, errors.New("missing file")
+		}
+
+		exitCode := runner.run("radosgw-assume", []string{"__complete-profiles", "-c", "/tmp/missing.ini"})
+		if exitCode != 0 {
+			t.Fatalf("run() exitCode = %d, want 0 on silent completion fallback", exitCode)
+		}
+		if loadedPath != "/tmp/missing.ini" {
+			t.Errorf("loadedPath = %q, want /tmp/missing.ini", loadedPath)
+		}
+		if stdout.Len() != 0 || stderr.Len() != 0 {
+			t.Errorf("expected silent completion fallback, got stdout=%q stderr=%q", stdout.String(), stderr.String())
+		}
+	})
+}
+
 func testAssumeRoleResult(profileName string) *config.AssumeRoleResult {
 	return &config.AssumeRoleResult{
 		AccessKeyID:     "access-key",

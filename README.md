@@ -120,6 +120,7 @@ Usage: radosgw-assume [OPTIONS]
        radosgw-assume cache <status|clear>
        radosgw-assume doctor [-p PROFILE | --env] [-c FILE] [-v]
        radosgw-assume status
+       radosgw-assume completion <bash|zsh|fish>
        radosgw-assume (interactive profile selection)
 
 Options:
@@ -147,6 +148,7 @@ Commands:
   cache clear [-p PROFILE]  Remove cached temporary credentials (all or one profile)
   doctor                    Run preflight diagnostics for a profile or --env
   status                    Inspect active shell session credentials and expiration
+  completion <shell>        Generate shell completion script (bash, zsh, fish)
   version                   Show version information
 
 Examples:
@@ -174,6 +176,7 @@ Examples:
   radosgw-assume doctor -p myprofile                     # Run preflight diagnostics for a profile
   radosgw-assume doctor --env -v                         # Diagnose environment configuration verbosely
   radosgw-assume status                                  # Check active shell session and remaining TTL
+  source <(radosgw-assume completion zsh)                # Enable zsh completion with dynamic profiles
   eval "$(radosgw-assume --verbose)"                     # Export with detailed diagnostics
 
 Security:
@@ -340,6 +343,58 @@ radosgw-assume status
 ```
 
 It reports the active profile (`RADOSGW_ASSUME_PROFILE` / `AWS_PROFILE`), whether you are inside `radosgw-assume shell`, `AWS_ENDPOINT_URL`, credential presence, and remaining TTL from `AWS_CREDENTIAL_EXPIRATION` / `AWS_SESSION_EXPIRATION`. It exits `0` when temporary credentials are present and valid, and `1` when credentials are missing, incomplete, or expired—making it easy to use in shell scripts or prompt hooks.
+
+### Shell Completions
+
+Generate tab-completion scripts for Bash, Zsh, or Fish with dynamic `-p`/`--profile` completion (respecting `-c`/`--config` and `AWS_CONFIG_FILE`):
+
+#### Bash
+
+```bash
+# Load dynamically (add to ~/.bashrc)
+source <(radosgw-assume completion bash)
+
+# Or install persistently (Linux, with bash-completion)
+mkdir -p ~/.local/share/bash-completion/completions
+radosgw-assume completion bash > ~/.local/share/bash-completion/completions/radosgw-assume
+
+# Or on macOS (Homebrew bash-completion@2)
+radosgw-assume completion bash > "$(brew --prefix)/etc/bash_completion.d/radosgw-assume"
+```
+
+#### Zsh
+
+```zsh
+# Load dynamically (add to ~/.zshrc after compinit / oh-my-zsh.sh)
+source <(radosgw-assume completion zsh)
+
+# Or install into a dedicated user completions directory (recommended):
+mkdir -p ~/.zsh/completions
+radosgw-assume completion zsh > ~/.zsh/completions/_radosgw-assume
+# Then add to ~/.zshrc BEFORE compinit (or before sourcing oh-my-zsh.sh):
+#   fpath=(~/.zsh/completions $fpath)
+#   autoload -Uz compinit && compinit
+
+# Oh My Zsh alternative (uses the custom completions directory):
+mkdir -p "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/completions"
+radosgw-assume completion zsh > "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/completions/_radosgw-assume"
+
+# macOS Homebrew alternative:
+radosgw-assume completion zsh > "$(brew --prefix)/share/zsh/site-functions/_radosgw-assume"
+```
+
+> Avoid writing directly to `${fpath[1]}`—on setups like Oh My Zsh, the first entry in `$fpath` is often a plugin directory (for example `~/.oh-my-zsh/plugins/git`) rather than a user completions directory.
+
+#### Fish
+
+```fish
+# Load for current session
+radosgw-assume completion fish | source
+
+# Or install persistently
+mkdir -p ~/.config/fish/completions
+radosgw-assume completion fish > ~/.config/fish/completions/radosgw-assume.fish
+```
 
 ## Key Features
 
