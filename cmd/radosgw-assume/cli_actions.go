@@ -10,6 +10,7 @@ import (
 	"github.com/fitbeard/radosgw-assume/internal/config"
 	"github.com/fitbeard/radosgw-assume/internal/credentialcache"
 	"github.com/fitbeard/radosgw-assume/internal/credentials"
+	"github.com/fitbeard/radosgw-assume/internal/doctor"
 	"github.com/fitbeard/radosgw-assume/internal/ui"
 	"github.com/fitbeard/radosgw-assume/internal/version"
 	"github.com/fitbeard/radosgw-assume/pkg/duration"
@@ -124,6 +125,23 @@ func (r *cliRunner) loadCLIProfile(options cliOptions) (*cliProfile, int) {
 	}
 
 	return &cliProfile{name: profileName, profileConfig: profileConfig, awsConfig: awsConfig}, 0
+}
+
+func (r *cliRunner) runDoctorAction(ctx context.Context, options cliOptions, profile *cliProfile) int {
+	report := r.runDoctor(ctx, doctor.Options{
+		ProfileName:   profile.name,
+		ProfileConfig: profile.profileConfig,
+		AWSConfig:     profile.awsConfig,
+		UseEnv:        options.useEnv,
+	})
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return 130
+	}
+	doctor.FprintReport(r.stdout, report, options.verbose)
+	if !report.OK() {
+		return 1
+	}
+	return 0
 }
 
 func (r *cliRunner) acquireCredentials(ctx context.Context, options cliOptions, profile *cliProfile) (*config.AssumeRoleResult, error) {

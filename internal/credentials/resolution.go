@@ -2,12 +2,75 @@ package credentials
 
 import (
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/fitbeard/radosgw-assume/internal/config"
 
 	"gopkg.in/ini.v1"
 )
+
+// ResolvedProfile contains the fully resolved, validated non-secret settings
+// for a profile after applying source_profile inheritance and defaults.
+type ResolvedProfile struct {
+	ProfileName     string
+	SourceProfile   string
+	RoleARN         string
+	RoleSessionName string
+	EndpointURL     string
+	OIDCProvider    string
+	OIDCClientID    string
+	AuthType        config.AuthType
+	TokenType       config.TokenType
+	TokenFile       string
+	Scope           string
+	PKCEMethod      config.PKCEMethod
+	SSLVerify       bool
+	CABundle        string
+	CallbackPort    int
+	AuthTimeout     time.Duration
+	SessionDuration time.Duration
+	DeviceQR        bool
+}
+
+// ResolveProfile resolves source_profile inheritance and validates all profile
+// settings without initiating authentication or network requests.
+func ResolveProfile(profileName string, profileConfig *config.ProfileConfig, awsConfig *ini.File) (*ResolvedProfile, error) {
+	deps := credentialDependencies{
+		stderr: io.Discard,
+		resolveSourceProfile: func(profile *config.ProfileConfig, cfg *ini.File, verbose bool) (*config.ProfileConfig, error) {
+			return config.ResolveSourceProfileWithOutput(profile, cfg, verbose, io.Discard)
+		},
+	}
+	resolved, err := resolveCredentialConfig(profileName, profileConfig, awsConfig, false, deps)
+	if err != nil {
+		return nil, err
+	}
+	sessionDuration, err := resolveSessionDuration(0, resolved.sourceConfig)
+	if err != nil {
+		return nil, fmt.Errorf("profile '%s': %w", profileName, err)
+	}
+	return &ResolvedProfile{
+		ProfileName:     profileName,
+		SourceProfile:   profileConfig.SourceProfile,
+		RoleARN:         resolved.roleARN,
+		RoleSessionName: resolved.roleSessionName,
+		EndpointURL:     resolved.sourceConfig.EndpointURL,
+		OIDCProvider:    resolved.sourceConfig.RadosGWOIDCProvider,
+		OIDCClientID:    resolved.sourceConfig.RadosGWOIDCClientID,
+		AuthType:        resolved.authType,
+		TokenType:       resolved.sourceConfig.RadosGWOIDCTokenType,
+		TokenFile:       resolved.tokenFile,
+		Scope:           resolved.scope,
+		PKCEMethod:      resolved.sourceConfig.RadosGWOIDCPKCEMethod,
+		SSLVerify:       resolved.sslVerify,
+		CABundle:        resolved.caBundle,
+		CallbackPort:    resolved.callbackPort,
+		AuthTimeout:     resolved.authTimeout,
+		SessionDuration: sessionDuration,
+		DeviceQR:        resolved.deviceQR,
+	}, nil
+}
 
 type resolvedCredentialConfig struct {
 	sourceConfig    *config.ProfileConfig

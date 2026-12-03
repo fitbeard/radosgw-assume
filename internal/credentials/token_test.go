@@ -183,3 +183,34 @@ func TestResolveOIDCToken(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckOIDCTokenSource(t *testing.T) {
+	t.Run("reports env token without exposing secret", func(t *testing.T) {
+		got, err := CheckOIDCTokenSource("", func(key string) string {
+			if key == "RADOSGW_OIDC_TOKEN" {
+				return "secret-token-value"
+			}
+			return ""
+		})
+		if err != nil {
+			t.Fatalf("CheckOIDCTokenSource() error = %v", err)
+		}
+		if got != "env:RADOSGW_OIDC_TOKEN" {
+			t.Errorf("CheckOIDCTokenSource() = %q, want env:RADOSGW_OIDC_TOKEN", got)
+		}
+	})
+
+	t.Run("reports readable token file path without exposing content", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "token")
+		if err := os.WriteFile(path, []byte("secret-file-token\n"), 0o600); err != nil {
+			t.Fatalf("write token file: %v", err)
+		}
+		got, err := CheckOIDCTokenSource(path, func(string) string { return "" })
+		if err != nil {
+			t.Fatalf("CheckOIDCTokenSource() error = %v", err)
+		}
+		if got != "file:"+path {
+			t.Errorf("CheckOIDCTokenSource() = %q, want %q", got, "file:"+path)
+		}
+	})
+}

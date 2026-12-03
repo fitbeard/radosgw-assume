@@ -14,6 +14,24 @@ type oidcTokenSource struct {
 	filePath string
 }
 
+// CheckOIDCTokenSource validates that a non-empty OIDC token source is available
+// for token authentication without returning the secret token value.
+// It returns a non-secret source description (either "RADOSGW_OIDC_TOKEN" or
+// the resolved token file path).
+func CheckOIDCTokenSource(profileTokenFile string, getenv func(string) string) (string, error) {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	source, err := resolveOIDCToken(profileTokenFile, getenv, readOIDCTokenFile)
+	if err != nil {
+		return "", err
+	}
+	if source.filePath != "" {
+		return "file:" + source.filePath, nil
+	}
+	return "env:RADOSGW_OIDC_TOKEN", nil
+}
+
 func resolveOIDCToken(profileTokenFile string, getenv func(string) string, readTokenFile func(string) (string, error)) (oidcTokenSource, error) {
 	envToken := getenv("RADOSGW_OIDC_TOKEN")
 	envTokenFile := getenv("RADOSGW_OIDC_TOKEN_FILE")

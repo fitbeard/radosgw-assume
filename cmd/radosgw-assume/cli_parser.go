@@ -21,6 +21,7 @@ const (
 	actionCredentialProcess
 	actionCacheStatus
 	actionCacheClear
+	actionDoctor
 )
 
 type cliOptions struct {
@@ -47,6 +48,8 @@ func parseCLIArguments(program string, args []string) (cliOptions, error) {
 		switch args[0] {
 		case "cache":
 			return parseCacheArguments(program, args[1:])
+		case "doctor":
+			return parseDoctorArguments(program, args[1:])
 		case "exec":
 			return parseExecArguments(program, args[1:])
 		case "shell":
@@ -396,6 +399,61 @@ func parseCacheClearArguments(program string, args []string) (cliOptions, error)
 		default:
 			return cliOptions{}, fmt.Errorf("unexpected cache argument '%s'\nUsage: %s cache clear", args[index], program)
 		}
+	}
+	return options, nil
+}
+
+func parseDoctorArguments(program string, args []string) (cliOptions, error) {
+	options := newCLIOptions(actionDoctor)
+	for index := 0; index < len(args); index++ {
+		flagName, inlineValue, hasInlineValue := splitOptionArgument(args[index])
+		switch flagName {
+		case "-h", "--help":
+			if hasInlineValue {
+				return cliOptions{}, unexpectedOptionValueError(flagName)
+			}
+			options.action = actionHelp
+			return options, nil
+		case "-v", "--verbose":
+			if hasInlineValue {
+				return cliOptions{}, unexpectedOptionValueError(flagName)
+			}
+			options.verbose = true
+		case "-e", "--env":
+			if hasInlineValue {
+				return cliOptions{}, unexpectedOptionValueError(flagName)
+			}
+			options.useEnv = true
+		case "-c", "--config":
+			if options.configFile != "" {
+				return cliOptions{}, fmt.Errorf("config flag specified more than once\nUsage: %s doctor [-p PROFILE | --env] [-c FILE]", program)
+			}
+			configFile, ok := optionValue(args, &index, inlineValue, hasInlineValue, true)
+			if !ok {
+				return cliOptions{}, fmt.Errorf("config flag requires a value\nUsage: %s doctor [-p PROFILE | --env] [-c FILE]", program)
+			}
+			if configFile == "" {
+				return cliOptions{}, fmt.Errorf("config file path cannot be empty")
+			}
+			options.configFile = configFile
+		case "-p", "--profile":
+			if options.profileName != "" {
+				return cliOptions{}, fmt.Errorf("profile flag specified more than once\nUsage: %s doctor [-p PROFILE | --env] [-c FILE]", program)
+			}
+			profileName, ok := optionValue(args, &index, inlineValue, hasInlineValue, true)
+			if !ok {
+				return cliOptions{}, fmt.Errorf("profile flag requires a value\nUsage: %s doctor [-p PROFILE | --env] [-c FILE]", program)
+			}
+			if profileName == "" {
+				return cliOptions{}, fmt.Errorf("profile name cannot be empty")
+			}
+			options.profileName = profileName
+		default:
+			return cliOptions{}, fmt.Errorf("unexpected doctor argument '%s'\nUsage: %s doctor [-p PROFILE | --env] [-c FILE]", args[index], program)
+		}
+	}
+	if err := validateConfigurationSource(options); err != nil {
+		return cliOptions{}, err
 	}
 	return options, nil
 }
