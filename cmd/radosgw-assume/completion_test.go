@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -115,4 +116,87 @@ func TestCompletionScriptsSyntax(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestBashCompletionBehavior(t *testing.T) {
+	bashPath, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash not installed")
+	}
+
+	runBashComplete := func(t *testing.T, words []string, cword int) []string {
+		t.Helper()
+		var script bytes.Buffer
+		if err := fprintCompletionScript(&script, completionShellBash); err != nil {
+			t.Fatalf("fprintCompletionScript(bash) error = %v", err)
+		}
+		var quoted []string
+		for _, w := range words {
+			quoted = append(quoted, "'"+strings.ReplaceAll(w, "'", `'\''`)+"'")
+		}
+		harness := script.String() + "\n" +
+			"COMP_WORDS=(" + strings.Join(quoted, " ") + ")\n" +
+			"COMP_CWORD=" + strconv.Itoa(cword) + "\n" +
+			"_radosgw_assume_completions\n" +
+			"printf '%s\\n' \"${COMPREPLY[@]}\"\n"
+		cmd := exec.Command(bashPath)
+		cmd.Stdin = strings.NewReader(harness)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("bash completion harness failed: %v\n%s", err, out)
+		}
+		var results []string
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if line != "" {
+				results = append(results, line)
+			}
+		}
+		return results
+	}
+
+	contains := func(items []string, target string) bool {
+		for _, item := range items {
+			if item == target {
+				return true
+			}
+		}
+		return false
+	}
+
+	t.Run("first argument offers subcommands and root flags", func(t *testing.T) {
+		got := runBashComplete(t, []string{"radosgw-assume", ""}, 1)
+		if !contains(got, "shell") || !contains(got, "--profile") {
+			t.Errorf("first-arg completions = %v, want shell and --profile", got)
+		}
+	})
+
+	t.Run("flags before subcommand do not offer subcommands", func(t *testing.T) {
+		got := runBashComplete(t, []string{"radosgw-assume", "--profile", "sunrise", ""}, 3)
+		if contains(got, "shell") || contains(got, "exec") {
+			t.Errorf("completions after --profile should not suggest subcommands: %v", got)
+		}
+		if !contains(got, "--qr") || !contains(got, "--format") {
+			t.Errorf("completions after --profile missing export flags: %v", got)
+		}
+	})
+
+	t.Run("shell subcommand completes --qr and --no-prompt after -p", func(t *testing.T) {
+		got := runBashComplete(t, []string{"radosgw-assume", "shell", "-p", "sunrise", "--"}, 4)
+		if !contains(got, "--qr") || !contains(got, "--no-prompt") {
+			t.Errorf("shell completions after -p = %v, want --qr and --no-prompt", got)
+		}
+		if contains(got, "--format") || contains(got, "shell") {
+			t.Errorf("shell completions unexpectedly included %v", got)
+		}
+	})
+
+	t.Run("cache clear completes -p without repeating subcommands", func(t *testing.T) {
+		got := runBashComplete(t, []string{"radosgw-assume", "cache", "clear", ""}, 3)
+		if !contains(got, "-p") || !contains(got, "--profile") {
+			t.Errorf("cache clear completions = %v, want -p and --profile", got)
+		}
+		if contains(got, "status") || contains(got, "clear") {
+			t.Errorf("cache clear completions unexpectedly repeated subcommands: %v", got)
+		}
+	})
 }
