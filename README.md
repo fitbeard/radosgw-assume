@@ -131,6 +131,7 @@ Options:
                             Formats: '3600' (seconds), '60m' (minutes), '1h' (hours)
   -s, --session NAME        Session name (default: radosgw-assume-TIMESTAMP)
                             Only alphanumeric characters and dashes allowed
+  -f, --format FORMAT       Export format: posix|fish|dotenv|json (default: posix)
       --show-credentials    Allow credential exports to be printed to a terminal
       --qr                  Display a QR code during device authentication
       --no-prompt           Keep the original prompt in an authenticated shell
@@ -152,6 +153,9 @@ Examples:
   eval "$(radosgw-assume -s my-session -p myprofile)"    # Export with a custom session name
   source <(radosgw-assume)                               # Select and export with source
   source <(radosgw-assume -p myprofile)                  # Export a profile with source
+  radosgw-assume -f fish -p myprofile | source           # Export credentials in fish shell
+  radosgw-assume -f dotenv -p myprofile > .env           # Write credentials in dotenv format
+  radosgw-assume -f json -p myprofile | jq .             # Emit credentials as JSON
   radosgw-assume --show-credentials -p myprofile         # Deliberately display credentials
   radosgw-assume --show-credentials --env                # Display environment-configured credentials
   radosgw-assume exec -- aws s3 ls                       # Select profile, then run once

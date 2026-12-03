@@ -1308,6 +1308,68 @@ func TestCLIRunnerSharedCacheOptions(t *testing.T) {
 	}
 }
 
+func TestCLIRunnerExportFormatsAndTerminalGuard(t *testing.T) {
+	t.Run("fish format guarded on terminal without --show-credentials", func(t *testing.T) {
+		runner, stdout, stderr := newTestCLIRunner(t)
+		runner.stdoutIsTerminal = true
+
+		exitCode := runner.run("radosgw-assume", []string{"-p", "prod", "-f", "fish"})
+		if exitCode != 1 {
+			t.Fatalf("run() exitCode = %d, want 1", exitCode)
+		}
+		if stdout.Len() != 0 {
+			t.Errorf("stdout = %q, want empty on terminal guard", stdout.String())
+		}
+		if !strings.Contains(stderr.String(), "| source") {
+			t.Errorf("stderr = %q, want fish source hint", stderr.String())
+		}
+	})
+
+	t.Run("json format guarded on terminal without --show-credentials", func(t *testing.T) {
+		runner, stdout, stderr := newTestCLIRunner(t)
+		runner.stdoutIsTerminal = true
+
+		exitCode := runner.run("radosgw-assume", []string{"-p", "prod", "--format", "json"})
+		if exitCode != 1 {
+			t.Fatalf("run() exitCode = %d, want 1", exitCode)
+		}
+		if stdout.Len() != 0 {
+			t.Errorf("stdout = %q, want empty on terminal guard", stdout.String())
+		}
+		if !strings.Contains(stderr.String(), "--show-credentials") {
+			t.Errorf("stderr = %q, want --show-credentials hint", stderr.String())
+		}
+	})
+
+	t.Run("non-posix interactive export does not emit POSIX eval deferral", func(t *testing.T) {
+		runner, stdout, stderr := newTestCLIRunner(t)
+		runner.deferInteractiveExport = true
+		runner.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
+		runner.getProfiles = func(*ini.File) []string { return []string{"prod"} }
+		runner.selectProfile = func([]string) (string, error) { return "prod", nil }
+		runner.getProfile = func(string, *ini.File) (*config.ProfileConfig, error) {
+			return &config.ProfileConfig{
+				EndpointURL: "https://storage.example.com",
+				RoleArn:     "arn:aws:iam::123456789012:role/TestRole",
+			}, nil
+		}
+		runner.getCredentials = func(_ context.Context, options credentials.CachedRequestOptions) (*config.AssumeRoleResult, error) {
+			return testAssumeRoleResult(options.ProfileName), nil
+		}
+
+		exitCode := runner.run("radosgw-assume", []string{"-f", "fish"})
+		if exitCode != 0 {
+			t.Fatalf("run() exitCode = %d, want 0 (stderr=%q)", exitCode, stderr.String())
+		}
+		if !strings.Contains(stdout.String(), "set -gx AWS_ACCESS_KEY_ID 'access-key'") {
+			t.Errorf("stdout = %q, want fish set -gx output", stdout.String())
+		}
+		if strings.Contains(stdout.String(), "eval ") {
+			t.Errorf("stdout = %q, must not emit POSIX eval deferral for fish format", stdout.String())
+		}
+	})
+}
+
 func testAssumeRoleResult(profileName string) *config.AssumeRoleResult {
 	return &config.AssumeRoleResult{
 		AccessKeyID:     "access-key",

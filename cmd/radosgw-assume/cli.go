@@ -81,10 +81,11 @@ func (r *cliRunner) runContext(ctx context.Context, program string, args []strin
 		return exitCode
 	}
 	if options.action == actionRun && r.stdoutIsTerminal && !options.showCredentials {
-		fprintTerminalExportNotice(r.stderr, program, args)
+		fprintTerminalExportNotice(r.stderr, program, args, options.exportFormat)
 		return 1
 	}
-	if options.action == actionRun && options.profileName == "" && !options.useEnv && r.deferInteractiveExport {
+	isPOSIXExport := options.exportFormat == "" || options.exportFormat == ui.ExportFormatPOSIX
+	if options.action == actionRun && options.profileName == "" && !options.useEnv && r.deferInteractiveExport && isPOSIXExport {
 		fprintForegroundExport(r.stdout, program, args)
 		return 0
 	}
@@ -135,13 +136,25 @@ func fprintForegroundExport(w io.Writer, program string, args []string) {
 	_, _ = fmt.Fprintf(w, "eval \"$(%s=1 %s)\"\n", foregroundExportEnvironment, shellCommand(program, args))
 }
 
-func fprintTerminalExportNotice(w io.Writer, program string, args []string) {
+func fprintTerminalExportNotice(w io.Writer, program string, args []string, format ui.ExportFormat) {
 	command := shellCommand(program, args)
 	_, _ = fmt.Fprintln(w, "Credential export skipped to avoid displaying temporary credentials in the terminal.")
 	_, _ = fmt.Fprintln(w, "To display them anyway, add --show-credentials.")
-	_, _ = fmt.Fprintln(w, "Export them into the current shell with either:")
-	_, _ = fmt.Fprintf(w, "  eval \"$(%s)\"\n", command)
-	_, _ = fmt.Fprintf(w, "  source <(%s)\n", command)
+	switch format {
+	case ui.ExportFormatFish:
+		_, _ = fmt.Fprintln(w, "Export them into the current fish shell with:")
+		_, _ = fmt.Fprintf(w, "  %s | source\n", command)
+	case ui.ExportFormatDotenv:
+		_, _ = fmt.Fprintln(w, "Redirect output to a file or consumer, for example:")
+		_, _ = fmt.Fprintf(w, "  %s > .env\n", command)
+	case ui.ExportFormatJSON:
+		_, _ = fmt.Fprintln(w, "Pipe output to a consumer, for example:")
+		_, _ = fmt.Fprintf(w, "  %s | jq .\n", command)
+	default:
+		_, _ = fmt.Fprintln(w, "Export them into the current shell with either:")
+		_, _ = fmt.Fprintf(w, "  eval \"$(%s)\"\n", command)
+		_, _ = fmt.Fprintf(w, "  source <(%s)\n", command)
+	}
 	_, _ = fmt.Fprintln(w, "Or use credentials without exporting them:")
 	_, _ = fmt.Fprintln(w, "  radosgw-assume exec [OPTIONS] -- COMMAND [ARG...]")
 	_, _ = fmt.Fprintln(w, "  radosgw-assume shell [OPTIONS]")

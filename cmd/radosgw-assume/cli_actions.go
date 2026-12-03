@@ -194,10 +194,9 @@ func (r *cliRunner) runCredentialAction(options cliOptions, result *config.Assum
 		}
 		return 0
 	default:
-		if options.verbose {
-			ui.FprintCredentials(r.stdout, r.stderr, result)
-		} else {
-			ui.FprintCredentialsOnly(r.stdout, result)
+		if err := ui.FprintCredentialsFormat(r.stdout, r.stderr, result, options.exportFormat, options.verbose); err != nil {
+			_, _ = fmt.Fprintf(r.stderr, "Error: %v\n", err)
+			return 1
 		}
 		return 0
 	}
