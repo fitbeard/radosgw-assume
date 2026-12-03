@@ -410,7 +410,8 @@ _radosgw_assume() {
     esac
 }
 
-if [ "$funcstack[1]" = "_radosgw_assume" ]; then
+if [[ "$funcstack[1]" == "_radosgw-assume" || "$funcstack[1]" == "_radosgw_assume" ]]; then
+    compdef _radosgw_assume radosgw-assume
     _radosgw_assume "$@"
 else
     compdef _radosgw_assume radosgw-assume
