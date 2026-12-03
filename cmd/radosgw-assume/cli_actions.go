@@ -131,7 +131,8 @@ func (r *cliRunner) loadCLIProfile(options cliOptions) (*cliProfile, int) {
 				return nil, 1
 			}
 
-			profileName, err = r.selectProfile(profiles)
+			profileOptions := buildProfileOptions(profiles, awsConfig, !options.noCache, r.inspectCache)
+			profileName, err = r.selectProfile(profileOptions)
 			if err != nil {
 				if errors.Is(err, ui.ErrSelectionCancelled) {
 					return nil, 0

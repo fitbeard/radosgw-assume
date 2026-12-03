@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fitbeard/radosgw-assume/internal/config"
 
@@ -107,6 +108,65 @@ func TestSelectProfileInteractively(t *testing.T) {
 	if !strings.Contains(err.Error(), "no profiles found") {
 		t.Errorf("Error message should mention 'no profiles found', got: %s", err.Error())
 	}
+}
+
+func TestBuildProfileSelectOptions(t *testing.T) {
+	t.Run("plain names omit trailing padding", func(t *testing.T) {
+		opts := buildProfileSelectOptions([]ProfileOption{
+			{Name: "dev"},
+			{Name: "production"},
+		})
+		if len(opts) != 2 {
+			t.Fatalf("len(opts) = %d, want 2", len(opts))
+		}
+		if opts[0].Key != "dev" || opts[0].Value != "dev" {
+			t.Errorf("opts[0] = %+v, want plain dev", opts[0])
+		}
+		if opts[1].Key != "production" || opts[1].Value != "production" {
+			t.Errorf("opts[1] = %+v, want plain production", opts[1])
+		}
+	})
+
+	t.Run("aligned metadata keeps plain profile name as value", func(t *testing.T) {
+		opts := buildProfileSelectOptions([]ProfileOption{
+			{
+				Name:         "dev",
+				AuthType:     "device",
+				EndpointHost: "rgw-dev.example.com",
+				RoleName:     "ReadOnly",
+			},
+			{
+				Name:           "prod-admin",
+				AuthType:       "browser",
+				EndpointHost:   "rgw.example.com",
+				RoleName:       "examples/Admin",
+				CacheRemaining: 72*time.Minute + 15*time.Second,
+			},
+			{
+				Name:           "ci",
+				AuthType:       "token",
+				EndpointHost:   "rgw.example.com",
+				RoleName:       "Deploy",
+				CacheRemaining: 30 * time.Second,
+			},
+		})
+		if opts[0].Value != "dev" || opts[1].Value != "prod-admin" || opts[2].Value != "ci" {
+			t.Fatalf("values should remain plain profile names: %+v", opts)
+		}
+
+		want0 := "dev         device   rgw-dev.example.com  ReadOnly"
+		want1 := "prod-admin  browser  rgw.example.com      examples/Admin  [cached 1h 12m]"
+		want2 := "ci          token    rgw.example.com      Deploy          [cached <1m]"
+		if opts[0].Key != want0 {
+			t.Errorf("opts[0].Key = %q, want %q", opts[0].Key, want0)
+		}
+		if opts[1].Key != want1 {
+			t.Errorf("opts[1].Key = %q, want %q", opts[1].Key, want1)
+		}
+		if opts[2].Key != want2 {
+			t.Errorf("opts[2].Key = %q, want %q", opts[2].Key, want2)
+		}
+	})
 }
 
 func TestNormalizeSelectionError(t *testing.T) {

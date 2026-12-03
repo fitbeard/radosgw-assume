@@ -32,7 +32,7 @@ type cliRunner struct {
 	loadEnvConfig         func() (*config.ProfileConfig, error)
 	getProfiles           func(*ini.File) []string
 	getProfile            func(string, *ini.File) (*config.ProfileConfig, error)
-	selectProfile         func([]string) (string, error)
+	selectProfile         func([]ui.ProfileOption) (string, error)
 	getCredentials        func(context.Context, credentials.CachedRequestOptions) (*config.AssumeRoleResult, error)
 	getProcessCredentials func(context.Context, credentials.ProcessRequestOptions) (*config.AssumeRoleResult, error)
 	inspectCache          func() (credentialcache.Summary, error)
@@ -57,7 +57,7 @@ func newCLIRunner(stdout, stderr io.Writer) *cliRunner {
 		loadEnvConfig:          config.GetProfileConfigFromEnv,
 		getProfiles:            config.GetRadosGWProfiles,
 		getProfile:             config.GetProfileConfig,
-		selectProfile:          ui.SelectProfileInteractively,
+		selectProfile:          ui.SelectProfileOptionInteractively,
 		getCredentials:         credentials.GetCachedCredentials,
 		getProcessCredentials:  credentials.GetProcessCredentials,
 		inspectCache:           credentialcache.Inspect,

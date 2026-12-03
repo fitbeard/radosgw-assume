@@ -217,7 +217,7 @@ source <(radosgw-assume)
 
 For safety, a direct terminal invocation such as `radosgw-assume -p myprofile` stops before authentication instead of displaying credentials in terminal scrollback. This applies only when stdout is a terminal; `eval`, `source`, and explicit redirection continue to receive the generated exports. To display credentials anyway, opt in explicitly with `radosgw-assume --show-credentials -p myprofile` or `radosgw-assume --show-credentials --env`.
 
-Both forms support interactive profile selection and all regular options. Select a profile directly when interaction is not needed:
+Both forms support interactive profile selection (displaying each profile's auth type, endpoint host, role name, and warm cache TTL with `/` filtering) and all regular options. Select a profile directly when interaction is not needed:
 
 ```bash
 eval "$(radosgw-assume -p myprofile)"
