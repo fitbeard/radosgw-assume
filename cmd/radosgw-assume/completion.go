@@ -44,8 +44,11 @@ func fprintCompletionScript(w io.Writer, shell completionShell) error {
 }
 
 const bashCompletionScript = `# bash completion for radosgw-assume
-# Load into current shell:
+# Load into current shell (or add to ~/.bashrc):
 #   source <(radosgw-assume completion bash)
+# Or install persistently (Linux):
+#   mkdir -p ~/.local/share/bash-completion/completions
+#   radosgw-assume completion bash > ~/.local/share/bash-completion/completions/radosgw-assume
 
 _radosgw_assume_complete_profiles() {
     local config_file=""
@@ -200,10 +203,12 @@ complete -F _radosgw_assume_completions radosgw-assume
 
 const zshCompletionScript = `#compdef radosgw-assume
 # zsh completion for radosgw-assume
-# Load into current shell:
+# Load into current shell (or add to ~/.zshrc after compinit):
 #   source <(radosgw-assume completion zsh)
-# Or install into fpath:
-#   radosgw-assume completion zsh > "${fpath[1]}/_radosgw-assume"
+# Or install into a dedicated completions directory on $fpath:
+#   mkdir -p ~/.zsh/completions
+#   radosgw-assume completion zsh > ~/.zsh/completions/_radosgw-assume
+#   # Add to ~/.zshrc before compinit: fpath=(~/.zsh/completions $fpath)
 
 _radosgw_assume_profiles() {
     local -a profiles

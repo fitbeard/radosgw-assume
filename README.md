@@ -348,15 +348,51 @@ It reports the active profile (`RADOSGW_ASSUME_PROFILE` / `AWS_PROFILE`), whethe
 
 Generate tab-completion scripts for Bash, Zsh, or Fish with dynamic `-p`/`--profile` completion (respecting `-c`/`--config` and `AWS_CONFIG_FILE`):
 
+#### Bash
+
 ```bash
-# Bash (add to ~/.bashrc)
+# Load dynamically (add to ~/.bashrc)
 source <(radosgw-assume completion bash)
 
-# Zsh (add to ~/.zshrc or save into $fpath)
-source <(radosgw-assume completion zsh)
-# or: radosgw-assume completion zsh > "${fpath[1]}/_radosgw-assume"
+# Or install persistently (Linux, with bash-completion)
+mkdir -p ~/.local/share/bash-completion/completions
+radosgw-assume completion bash > ~/.local/share/bash-completion/completions/radosgw-assume
 
-# Fish
+# Or on macOS (Homebrew bash-completion@2)
+radosgw-assume completion bash > "$(brew --prefix)/etc/bash_completion.d/radosgw-assume"
+```
+
+#### Zsh
+
+```zsh
+# Load dynamically (add to ~/.zshrc after compinit / oh-my-zsh.sh)
+source <(radosgw-assume completion zsh)
+
+# Or install into a dedicated user completions directory (recommended):
+mkdir -p ~/.zsh/completions
+radosgw-assume completion zsh > ~/.zsh/completions/_radosgw-assume
+# Then add to ~/.zshrc BEFORE compinit (or before sourcing oh-my-zsh.sh):
+#   fpath=(~/.zsh/completions $fpath)
+#   autoload -Uz compinit && compinit
+
+# Oh My Zsh alternative (uses the custom completions directory):
+mkdir -p "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/completions"
+radosgw-assume completion zsh > "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/completions/_radosgw-assume"
+
+# macOS Homebrew alternative:
+radosgw-assume completion zsh > "$(brew --prefix)/share/zsh/site-functions/_radosgw-assume"
+```
+
+> Avoid writing directly to `${fpath[1]}`—on setups like Oh My Zsh, the first entry in `$fpath` is often a plugin directory (for example `~/.oh-my-zsh/plugins/git`) rather than a user completions directory.
+
+#### Fish
+
+```fish
+# Load for current session
+radosgw-assume completion fish | source
+
+# Or install persistently
+mkdir -p ~/.config/fish/completions
 radosgw-assume completion fish > ~/.config/fish/completions/radosgw-assume.fish
 ```
 
