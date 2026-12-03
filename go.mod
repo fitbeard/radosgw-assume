@@ -7,10 +7,11 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/aws/aws-sdk-go-v2 v1.48.0
 	github.com/aws/aws-sdk-go-v2/service/sts v1.52.0
-	github.com/aws/smithy-go v1.28.9
+	github.com/aws/smithy-go v1.28.11
 	github.com/charmbracelet/x/term v0.2.2
 	golang.org/x/sys v0.50.0
 	gopkg.in/ini.v1 v1.68.0
+	rsc.io/qr v0.2.0
 )
 
 require (
@@ -40,5 +41,4 @@ require (
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
 	golang.org/x/sync v0.22.0 // indirect
-	rsc.io/qr v0.2.0 // indirect
 )
