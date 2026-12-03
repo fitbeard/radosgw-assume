@@ -119,6 +119,7 @@ Usage: radosgw-assume [OPTIONS]
        radosgw-assume credential-process (-p PROFILE | --env) [OPTIONS]
        radosgw-assume cache <status|clear>
        radosgw-assume doctor [-p PROFILE | --env] [-c FILE] [-v]
+       radosgw-assume status
        radosgw-assume (interactive profile selection)
 
 Options:
@@ -145,6 +146,7 @@ Commands:
   cache status              Show a non-secret credential cache summary
   cache clear [-p PROFILE]  Remove cached temporary credentials (all or one profile)
   doctor                    Run preflight diagnostics for a profile or --env
+  status                    Inspect active shell session credentials and expiration
   version                   Show version information
 
 Examples:
@@ -171,6 +173,7 @@ Examples:
   radosgw-assume cache clear -p myprofile                # Remove cached credentials for one profile
   radosgw-assume doctor -p myprofile                     # Run preflight diagnostics for a profile
   radosgw-assume doctor --env -v                         # Diagnose environment configuration verbosely
+  radosgw-assume status                                  # Check active shell session and remaining TTL
   eval "$(radosgw-assume --verbose)"                     # Export with detailed diagnostics
 
 Security:
@@ -327,6 +330,16 @@ radosgw-assume doctor -c /path/to/config -p myprofile
 ```
 
 `doctor` exits with `0` when all checks pass (or only produce warnings such as `radosgw_ssl_verify=false`) and `1` when any check fails.
+
+### Inspect Active Session Status
+
+Use `status` to inspect the currently exported shell environment offline without printing any secret keys or tokens:
+
+```bash
+radosgw-assume status
+```
+
+It reports the active profile (`RADOSGW_ASSUME_PROFILE` / `AWS_PROFILE`), whether you are inside `radosgw-assume shell`, `AWS_ENDPOINT_URL`, credential presence, and remaining TTL from `AWS_CREDENTIAL_EXPIRATION` / `AWS_SESSION_EXPIRATION`. It exits `0` when temporary credentials are present and valid, and `1` when credentials are missing, incomplete, or expired—making it easy to use in shell scripts or prompt hooks.
 
 ## Key Features
 

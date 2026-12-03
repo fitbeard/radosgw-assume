@@ -1431,6 +1431,46 @@ func TestCLIRunnerDoctorAction(t *testing.T) {
 	})
 }
 
+func TestCLIRunnerStatusAction(t *testing.T) {
+	now := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+
+	t.Run("active session exits 0", func(t *testing.T) {
+		runner, stdout, stderr := newTestCLIRunner(t)
+		runner.now = func() time.Time { return now }
+		env := map[string]string{
+			"AWS_ACCESS_KEY_ID":         "AKIA123",
+			"AWS_SECRET_ACCESS_KEY":     "secret-key",
+			"AWS_SESSION_TOKEN":         "session-token",
+			"AWS_CREDENTIAL_EXPIRATION": "2026-12-03T10:00:00Z",
+			"AWS_PROFILE":               "prod",
+		}
+		runner.getenv = func(key string) string { return env[key] }
+
+		exitCode := runner.run("radosgw-assume", []string{"status"})
+		if exitCode != 0 {
+			t.Fatalf("run() exitCode = %d, want 0 (stderr=%q)", exitCode, stderr.String())
+		}
+		if !strings.Contains(stdout.String(), "Session status: active") ||
+			!strings.Contains(stdout.String(), "Expires: 2026-12-03T10:00:00Z (in 1h)") {
+			t.Errorf("unexpected status stdout:\n%s", stdout.String())
+		}
+	})
+
+	t.Run("missing or expired session exits 1", func(t *testing.T) {
+		runner, stdout, stderr := newTestCLIRunner(t)
+		runner.now = func() time.Time { return now }
+		runner.getenv = func(string) string { return "" }
+
+		exitCode := runner.run("radosgw-assume", []string{"status"})
+		if exitCode != 1 {
+			t.Fatalf("run() exitCode = %d, want 1 (stderr=%q)", exitCode, stderr.String())
+		}
+		if !strings.Contains(stdout.String(), "Session status: inactive") {
+			t.Errorf("unexpected inactive stdout:\n%s", stdout.String())
+		}
+	})
+}
+
 func testAssumeRoleResult(profileName string) *config.AssumeRoleResult {
 	return &config.AssumeRoleResult{
 		AccessKeyID:     "access-key",

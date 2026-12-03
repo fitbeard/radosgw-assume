@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/x/term"
 	"github.com/fitbeard/radosgw-assume/internal/config"
@@ -41,6 +42,7 @@ type cliRunner struct {
 	openTerminal          func() (io.WriteCloser, error)
 	getenv                func(string) string
 	environ               func() []string
+	now                   func() time.Time
 	execCommand           func([]string, []string) error
 }
 
@@ -65,6 +67,7 @@ func newCLIRunner(stdout, stderr io.Writer) *cliRunner {
 		openTerminal:           openControllingTerminal,
 		getenv:                 os.Getenv,
 		environ:                os.Environ,
+		now:                    time.Now,
 		execCommand:            replaceProcess,
 	}
 }

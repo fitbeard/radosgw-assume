@@ -280,6 +280,16 @@ func TestParseCLIArguments(t *testing.T) {
 			args: []string{"doctor", "--help"},
 			want: cliOptions{action: actionHelp, sessionDuration: time.Hour},
 		},
+		{
+			name: "status",
+			args: []string{"status"},
+			want: cliOptions{action: actionStatus, sessionDuration: time.Hour},
+		},
+		{
+			name: "status help",
+			args: []string{"status", "--help"},
+			want: cliOptions{action: actionHelp, sessionDuration: time.Hour},
+		},
 	}
 
 	for _, tt := range tests {
@@ -360,6 +370,7 @@ func TestParseCLIArgumentsErrors(t *testing.T) {
 		{name: "doctor duplicate profile", args: []string{"doctor", "-p", "a", "-p", "b"}, wantMessage: "profile flag specified more than once"},
 		{name: "doctor unknown flag", args: []string{"doctor", "--format", "json"}, wantMessage: "unexpected doctor argument '--format'"},
 		{name: "doctor positional arg", args: []string{"doctor", "prod"}, wantMessage: "unexpected doctor argument 'prod'"},
+		{name: "status unexpected argument", args: []string{"status", "-p", "prod"}, wantMessage: "unexpected status argument '-p'"},
 	}
 
 	for _, tt := range tests {
