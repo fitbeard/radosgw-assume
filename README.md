@@ -120,6 +120,7 @@ Usage: radosgw-assume [OPTIONS]
        radosgw-assume cache <status|clear>
        radosgw-assume doctor [-p PROFILE | --env] [-c FILE] [-v]
        radosgw-assume status
+       radosgw-assume completion <bash|zsh|fish>
        radosgw-assume (interactive profile selection)
 
 Options:
@@ -147,6 +148,7 @@ Commands:
   cache clear [-p PROFILE]  Remove cached temporary credentials (all or one profile)
   doctor                    Run preflight diagnostics for a profile or --env
   status                    Inspect active shell session credentials and expiration
+  completion <shell>        Generate shell completion script (bash, zsh, fish)
   version                   Show version information
 
 Examples:
@@ -174,6 +176,7 @@ Examples:
   radosgw-assume doctor -p myprofile                     # Run preflight diagnostics for a profile
   radosgw-assume doctor --env -v                         # Diagnose environment configuration verbosely
   radosgw-assume status                                  # Check active shell session and remaining TTL
+  source <(radosgw-assume completion zsh)                # Enable zsh completion with dynamic profiles
   eval "$(radosgw-assume --verbose)"                     # Export with detailed diagnostics
 
 Security:
@@ -340,6 +343,22 @@ radosgw-assume status
 ```
 
 It reports the active profile (`RADOSGW_ASSUME_PROFILE` / `AWS_PROFILE`), whether you are inside `radosgw-assume shell`, `AWS_ENDPOINT_URL`, credential presence, and remaining TTL from `AWS_CREDENTIAL_EXPIRATION` / `AWS_SESSION_EXPIRATION`. It exits `0` when temporary credentials are present and valid, and `1` when credentials are missing, incomplete, or expired—making it easy to use in shell scripts or prompt hooks.
+
+### Shell Completions
+
+Generate tab-completion scripts for Bash, Zsh, or Fish with dynamic `-p`/`--profile` completion (respecting `-c`/`--config` and `AWS_CONFIG_FILE`):
+
+```bash
+# Bash (add to ~/.bashrc)
+source <(radosgw-assume completion bash)
+
+# Zsh (add to ~/.zshrc or save into $fpath)
+source <(radosgw-assume completion zsh)
+# or: radosgw-assume completion zsh > "${fpath[1]}/_radosgw-assume"
+
+# Fish
+radosgw-assume completion fish > ~/.config/fish/completions/radosgw-assume.fish
+```
 
 ## Key Features
 

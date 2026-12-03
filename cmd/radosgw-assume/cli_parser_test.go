@@ -290,6 +290,36 @@ func TestParseCLIArguments(t *testing.T) {
 			args: []string{"status", "--help"},
 			want: cliOptions{action: actionHelp, sessionDuration: time.Hour},
 		},
+		{
+			name: "completion bash",
+			args: []string{"completion", "bash"},
+			want: cliOptions{action: actionCompletion, completionShell: completionShellBash, sessionDuration: time.Hour},
+		},
+		{
+			name: "completion zsh",
+			args: []string{"completion", "zsh"},
+			want: cliOptions{action: actionCompletion, completionShell: completionShellZsh, sessionDuration: time.Hour},
+		},
+		{
+			name: "completion fish",
+			args: []string{"completion", "fish"},
+			want: cliOptions{action: actionCompletion, completionShell: completionShellFish, sessionDuration: time.Hour},
+		},
+		{
+			name: "completion help",
+			args: []string{"completion", "--help"},
+			want: cliOptions{action: actionHelp, sessionDuration: time.Hour},
+		},
+		{
+			name: "complete profiles default",
+			args: []string{"__complete-profiles"},
+			want: cliOptions{action: actionCompleteProfiles, sessionDuration: time.Hour},
+		},
+		{
+			name: "complete profiles with config",
+			args: []string{"__complete-profiles", "-c", "/tmp/aws.ini"},
+			want: cliOptions{action: actionCompleteProfiles, configFile: "/tmp/aws.ini", sessionDuration: time.Hour},
+		},
 	}
 
 	for _, tt := range tests {
@@ -371,6 +401,10 @@ func TestParseCLIArgumentsErrors(t *testing.T) {
 		{name: "doctor unknown flag", args: []string{"doctor", "--format", "json"}, wantMessage: "unexpected doctor argument '--format'"},
 		{name: "doctor positional arg", args: []string{"doctor", "prod"}, wantMessage: "unexpected doctor argument 'prod'"},
 		{name: "status unexpected argument", args: []string{"status", "-p", "prod"}, wantMessage: "unexpected status argument '-p'"},
+		{name: "completion missing shell", args: []string{"completion"}, wantMessage: "completion requires a shell name"},
+		{name: "completion unknown shell", args: []string{"completion", "tcsh"}, wantMessage: "unsupported shell \"tcsh\""},
+		{name: "completion extra arg", args: []string{"completion", "bash", "extra"}, wantMessage: "unexpected completion argument 'extra'"},
+		{name: "complete profiles unknown flag", args: []string{"__complete-profiles", "-p", "prod"}, wantMessage: "unexpected __complete-profiles argument '-p'"},
 	}
 
 	for _, tt := range tests {

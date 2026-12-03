@@ -69,6 +69,29 @@ func (r *cliRunner) runStandaloneAction(options cliOptions) (int, bool) {
 			return 1, true
 		}
 		return 0, true
+	case actionCompletion:
+		if err := fprintCompletionScript(r.stdout, options.completionShell); err != nil {
+			_, _ = fmt.Fprintf(r.stderr, "Error generating completion script: %v\n", err)
+			return 1, true
+		}
+		return 0, true
+	case actionCompleteProfiles:
+		var awsConfig *ini.File
+		var err error
+		if options.configFile != "" {
+			awsConfig, err = r.loadAWSConfigFromPath(options.configFile)
+		} else {
+			awsConfig, err = r.loadAWSConfig()
+		}
+		if err != nil {
+			// Silently emit no completions so tab-completion never corrupts
+			// an interactive shell prompt when AWS config is missing/unreadable.
+			return 0, true
+		}
+		for _, name := range r.getProfiles(awsConfig) {
+			_, _ = fmt.Fprintln(r.stdout, name)
+		}
+		return 0, true
 	default:
 		return 0, false
 	}
