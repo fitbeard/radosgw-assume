@@ -289,15 +289,21 @@ It reports the active profile (`RADOSGW_ASSUME_PROFILE` / `AWS_PROFILE`), whethe
 
 ### Shell Completions
 
-Homebrew installations (`brew install fitbeard/tap/radosgw-assume`) install Bash, Zsh, and Fish completions automatically into Homebrew's standard completion directories on both macOS and Linux.
+Homebrew installations (`brew install fitbeard/tap/radosgw-assume`) install Bash, Zsh, and Fish completions automatically into Homebrew's standard completion directories on both macOS and Linux:
 
-On Apple Silicon macOS, make sure Homebrew's `site-functions` directory is on `FPATH` in `~/.zshrc` **before** `compinit` (or before `source $ZSH/oh-my-zsh.sh`), then rebuild `~/.zcompdump*` if needed:
-
-```zsh
-if type brew &>/dev/null; then
-  FPATH="$(brew --prefix)/share/zsh/site-functions:${FPATH}"
-fi
-```
+- **Fish** (installed via Homebrew): works automatically with no extra configuration.
+- **Zsh on Apple Silicon macOS**: make sure Homebrew's `site-functions` directory is on `FPATH` in `~/.zshrc` **before** `compinit` (or before `source $ZSH/oh-my-zsh.sh`), then rebuild `~/.zcompdump*` if needed:
+  ```zsh
+  if type brew &>/dev/null; then
+    FPATH="$(brew --prefix)/share/zsh/site-functions:${FPATH}"
+  fi
+  ```
+- **Bash on macOS**: source Homebrew's `bash-completion` profile hook (or the completion file directly) in `~/.bash_profile` / `~/.bashrc`:
+  ```bash
+  [[ -r "$(brew --prefix)/etc/profile.d/bash_completion.sh" ]] && . "$(brew --prefix)/etc/profile.d/bash_completion.sh"
+  # Or without bash-completion:
+  # source "$(brew --prefix)/etc/bash_completion.d/radosgw-assume"
+  ```
 
 For manual installs or custom shell setups, generate tab-completion scripts with dynamic `-p`/`--profile` completion (respecting `-c`/`--config` and `AWS_CONFIG_FILE`):
 
