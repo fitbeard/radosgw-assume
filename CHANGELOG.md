@@ -1,5 +1,57 @@
 # Changelog
 
+## [2.1.0](https://github.com/fitbeard/radosgw-assume/compare/v2.0.5...v2.1.0) (2026-12-03)
+
+
+### Features
+
+* add bash, zsh, and fish shell completions with dynamic profiles ([#169](https://github.com/fitbeard/radosgw-assume/issues/169)) ([d9563e4](https://github.com/fitbeard/radosgw-assume/commit/d9563e4aceb16f1fc9000ff5cfa37327fc9f5a5b))
+* add configurable browser callback port and auth timeout ([#160](https://github.com/fitbeard/radosgw-assume/issues/160)) ([53b86d3](https://github.com/fitbeard/radosgw-assume/commit/53b86d3e2fb9f3edc2e4731c95d3a1b6b71518c7))
+* add doctor command for preflight diagnostics ([#167](https://github.com/fitbeard/radosgw-assume/issues/167)) ([fcc26ef](https://github.com/fitbeard/radosgw-assume/commit/fcc26ef1977485eb75895eba8eae19330e52cdf9))
+* add multi-shell and structured export formats (posix, fish, dotenv, json) ([#166](https://github.com/fitbeard/radosgw-assume/issues/166)) ([c4225c7](https://github.com/fitbeard/radosgw-assume/commit/c4225c7ed1ca7507abf40bc3e471baaad607f2e6))
+* add opt-in QR code display for device authentication ([#161](https://github.com/fitbeard/radosgw-assume/issues/161)) ([3b35bef](https://github.com/fitbeard/radosgw-assume/commit/3b35befe809570e4b170defe38a1f2dc0115a88b))
+* add per-profile cache clear and TTL details in cache status ([#164](https://github.com/fitbeard/radosgw-assume/issues/164)) ([0830975](https://github.com/fitbeard/radosgw-assume/commit/08309754c6fd07a6b46fa70fe2c8389499a53c60))
+* add status command to inspect active shell session ([#168](https://github.com/fitbeard/radosgw-assume/issues/168)) ([f657cf4](https://github.com/fitbeard/radosgw-assume/commit/f657cf470e4271fa4b9beb1fd0ee00e1cbbb4fd3))
+* package and install shell completions via GoReleaser and Homebrew ([#174](https://github.com/fitbeard/radosgw-assume/issues/174)) ([011b79f](https://github.com/fitbeard/radosgw-assume/commit/011b79f268413bbb4722817e9985b3119d6e6783))
+* send User-Agent header on OIDC and STS HTTP requests ([#156](https://github.com/fitbeard/radosgw-assume/issues/156)) ([ba3e974](https://github.com/fitbeard/radosgw-assume/commit/ba3e974c713dca1ef46a4e0686cdbd5b1c3b1a2e))
+* share credential cache across exec, shell, and export modes ([#165](https://github.com/fitbeard/radosgw-assume/issues/165)) ([93345e5](https://github.com/fitbeard/radosgw-assume/commit/93345e55c77ede0f745a8f4164bba55a8bfd593e))
+* show profile metadata and warm cache TTL in interactive selector ([#170](https://github.com/fitbeard/radosgw-assume/issues/170)) ([ced1456](https://github.com/fitbeard/radosgw-assume/commit/ced1456600278d580f3015e17b3f28f4840bfe3b))
+* support --flag=value syntax, -V/--version, and version --help ([#155](https://github.com/fitbeard/radosgw-assume/issues/155)) ([ed3ec38](https://github.com/fitbeard/radosgw-assume/commit/ed3ec384d555fa49cc62c555b196f50b7d0691b4))
+* support AWS_CONFIG_FILE and --config flag ([#152](https://github.com/fitbeard/radosgw-assume/issues/152)) ([e17d467](https://github.com/fitbeard/radosgw-assume/commit/e17d4673f704dd284aa670e6ab6fc384707a8bdf))
+* support custom CA bundles via ca_bundle and AWS_CA_BUNDLE ([#153](https://github.com/fitbeard/radosgw-assume/issues/153)) ([3a40e3a](https://github.com/fitbeard/radosgw-assume/commit/3a40e3aee457c789275c1310fd28a552f24ff8c3))
+* support OIDC token files for token authentication ([#159](https://github.com/fitbeard/radosgw-assume/issues/159)) ([4d6a5a6](https://github.com/fitbeard/radosgw-assume/commit/4d6a5a63d2763eb475baf4c36cab90ceb3191e62))
+* support per-profile and environment session duration ([#163](https://github.com/fitbeard/radosgw-assume/issues/163)) ([8a791bc](https://github.com/fitbeard/radosgw-assume/commit/8a791bc41d60326492193d8c927264091e712fae))
+* support selectable OIDC token type (access_token or id_token) ([#162](https://github.com/fitbeard/radosgw-assume/issues/162)) ([c2d5111](https://github.com/fitbeard/radosgw-assume/commit/c2d5111d08ec32a24be606f34fd295ddf4a0bb99))
+
+
+### Bug Fixes
+
+* clean up orphaned cache locks and keep cache inspection read-only ([#148](https://github.com/fitbeard/radosgw-assume/issues/148)) ([0286622](https://github.com/fitbeard/radosgw-assume/commit/0286622540430af42225498f10e93216e28d22ee))
+* correct setup docs examples and get_token.py validation ([#151](https://github.com/fitbeard/radosgw-assume/issues/151)) ([d3c2dee](https://github.com/fitbeard/radosgw-assume/commit/d3c2dee35c2273f58d7a069757769d48b168144f))
+* filter un-assumable profiles and sort discovered profiles ([#154](https://github.com/fitbeard/radosgw-assume/issues/154)) ([0e4efc6](https://github.com/fitbeard/radosgw-assume/commit/0e4efc6634d16d39ede6c0fb7b1d2a074bd328f7))
+* harden Unix browser launcher and remove unused Windows branch ([#158](https://github.com/fitbeard/radosgw-assume/issues/158)) ([19e602b](https://github.com/fitbeard/radosgw-assume/commit/19e602b40ea63f36872de2b23ceeab3220329ca3))
+* honor context cancellation while waiting for cache locks ([#149](https://github.com/fitbeard/radosgw-assume/issues/149)) ([79983b0](https://github.com/fitbeard/radosgw-assume/commit/79983b09c50edf98b2634cd1b2a9127f02a57ec3))
+* honor inherited role_session_name from source_profile ([#143](https://github.com/fitbeard/radosgw-assume/issues/143)) ([8270d44](https://github.com/fitbeard/radosgw-assume/commit/8270d44adbea7144a191f7bb64f121caf78c7310))
+* listen on both IPv4 and IPv6 loopback for browser callback ([#146](https://github.com/fitbeard/radosgw-assume/issues/146)) ([3f0d61c](https://github.com/fitbeard/radosgw-assume/commit/3f0d61cb33c59e0e61c8833dbbcfaed9efd4f7b4))
+* route source_profile verbose output to configured writer ([#150](https://github.com/fitbeard/radosgw-assume/issues/150)) ([9c81dbe](https://github.com/fitbeard/radosgw-assume/commit/9c81dbeb9e35ea8f491c6326cca63bc78fe3bec8))
+* validate OAuth state in browser callback handler ([#145](https://github.com/fitbeard/radosgw-assume/issues/145)) ([6073691](https://github.com/fitbeard/radosgw-assume/commit/60736914b8472fa6ce15674b2f31c2160b1545f3))
+* validate role_session_name from config and environment ([#144](https://github.com/fitbeard/radosgw-assume/issues/144)) ([09f5624](https://github.com/fitbeard/radosgw-assume/commit/09f5624e58ce43ab145e68f8fe4637fbb7930681))
+* wrap fish_prompt for authenticated Fish shells ([#147](https://github.com/fitbeard/radosgw-assume/issues/147)) ([bf937b7](https://github.com/fitbeard/radosgw-assume/commit/bf937b71f2899a3561c7ea217766948446fc03f1))
+
+
+### Documentation
+
+* remove filler content and fix inaccuracies across README and guides ([#171](https://github.com/fitbeard/radosgw-assume/issues/171)) ([30f70cd](https://github.com/fitbeard/radosgw-assume/commit/30f70cdb99886f98a9a79b31df1be171685d7779))
+
+
+### Miscellaneous
+
+* **ci:** enable race detector and go vet in test workflow ([#157](https://github.com/fitbeard/radosgw-assume/issues/157)) ([6dd19d2](https://github.com/fitbeard/radosgw-assume/commit/6dd19d2c74836f7c49bb23790a1fcd3706618755))
+* **deps:** Bump charm.land/lipgloss/v2 from 2.1.0 to 2.1.1 ([#140](https://github.com/fitbeard/radosgw-assume/issues/140)) ([f0ee2f3](https://github.com/fitbeard/radosgw-assume/commit/f0ee2f3faeb8325fa45a23d0c19cc5928f2a677e))
+* **deps:** Bump github.com/aws/smithy-go from 1.28.9 to 1.28.11 ([#142](https://github.com/fitbeard/radosgw-assume/issues/142)) ([291de5a](https://github.com/fitbeard/radosgw-assume/commit/291de5a2eda9d6337faeecf55f2e97db33b64cfe))
+* **deps:** Bump the aws-sdk group across 1 directory with 2 updates ([#141](https://github.com/fitbeard/radosgw-assume/issues/141)) ([026300b](https://github.com/fitbeard/radosgw-assume/commit/026300b2b75fa7179e0c8fe4d835c4d501e670ed))
+* migrate Homebrew tap to fitbeard/homebrew-tap ([#173](https://github.com/fitbeard/radosgw-assume/issues/173)) ([8c9c38b](https://github.com/fitbeard/radosgw-assume/commit/8c9c38b72f1dcefdbddcfaad9e91a3316ae0c984))
+
 ## [2.0.5](https://github.com/fitbeard/radosgw-assume/compare/v2.0.4...v2.0.5) (2026-11-16)
 
 
