@@ -291,6 +291,14 @@ It reports the active profile (`RADOSGW_ASSUME_PROFILE` / `AWS_PROFILE`), whethe
 
 Homebrew installations (`brew install fitbeard/tap/radosgw-assume`) install Bash, Zsh, and Fish completions automatically into Homebrew's standard completion directories on both macOS and Linux.
 
+On Apple Silicon macOS, make sure Homebrew's `site-functions` directory is on `FPATH` in `~/.zshrc` **before** `compinit` (or before `source $ZSH/oh-my-zsh.sh`), then rebuild `~/.zcompdump*` if needed:
+
+```zsh
+if type brew &>/dev/null; then
+  FPATH="$(brew --prefix)/share/zsh/site-functions:${FPATH}"
+fi
+```
+
 For manual installs or custom shell setups, generate tab-completion scripts with dynamic `-p`/`--profile` completion (respecting `-c`/`--config` and `AWS_CONFIG_FILE`):
 
 #### Bash

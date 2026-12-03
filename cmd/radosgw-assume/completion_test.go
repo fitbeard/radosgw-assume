@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -199,4 +201,50 @@ func TestBashCompletionBehavior(t *testing.T) {
 			t.Errorf("cache clear completions unexpectedly repeated subcommands: %v", got)
 		}
 	})
+}
+
+func TestZshFpathAutoload(t *testing.T) {
+	zshPath, err := exec.LookPath("zsh")
+	if err != nil {
+		t.Skip("zsh not installed")
+	}
+
+	fpathDir := t.TempDir()
+	compFile := filepath.Join(fpathDir, "_radosgw-assume")
+	var script bytes.Buffer
+	if err := fprintCompletionScript(&script, completionShellZsh); err != nil {
+		t.Fatalf("fprintCompletionScript(zsh) error = %v", err)
+	}
+	if err := os.WriteFile(compFile, script.Bytes(), 0o644); err != nil {
+		t.Fatalf("WriteFile(%q) error = %v", compFile, err)
+	}
+
+	zcompdump := filepath.Join(t.TempDir(), "zcompdump")
+	zshCode := `
+fpath=($1 $fpath)
+autoload -Uz compinit
+compinit -i -d $2
+print "BEFORE:${_comps[radosgw-assume]}"
+_arguments() { print "FIRST_CALL_OK"; }
+_describe() { :; }
+CURRENT=2
+words=(radosgw-assume "")
+_radosgw-assume
+print "AFTER:${_comps[radosgw-assume]}"
+`
+	cmd := exec.Command(zshPath, "-f", "-c", zshCode, "--", fpathDir, zcompdump)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("zsh fpath autoload test failed: %v\n%s", err, out)
+	}
+	got := string(out)
+	for _, want := range []string{
+		"BEFORE:_radosgw-assume",
+		"FIRST_CALL_OK",
+		"AFTER:_radosgw_assume",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("zsh fpath autoload output missing %q:\n%s", want, got)
+		}
+	}
 }
