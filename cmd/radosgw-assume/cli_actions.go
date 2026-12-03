@@ -58,6 +58,17 @@ func (r *cliRunner) runStandaloneAction(options cliOptions) (int, bool) {
 			_, _ = fmt.Fprintf(r.stdout, "Cleared %d credential cache entries from %s\n", result.Removed, result.Directory)
 		}
 		return 0, true
+	case actionStatus:
+		nowFn := r.now
+		if nowFn == nil {
+			nowFn = time.Now
+		}
+		status := inspectSessionStatus(r.getenv, nowFn())
+		fprintSessionStatus(r.stdout, status)
+		if !status.valid() {
+			return 1, true
+		}
+		return 0, true
 	default:
 		return 0, false
 	}

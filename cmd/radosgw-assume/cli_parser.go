@@ -22,6 +22,7 @@ const (
 	actionCacheStatus
 	actionCacheClear
 	actionDoctor
+	actionStatus
 )
 
 type cliOptions struct {
@@ -50,6 +51,8 @@ func parseCLIArguments(program string, args []string) (cliOptions, error) {
 			return parseCacheArguments(program, args[1:])
 		case "doctor":
 			return parseDoctorArguments(program, args[1:])
+		case "status":
+			return parseStatusArguments(program, args[1:])
 		case "exec":
 			return parseExecArguments(program, args[1:])
 		case "shell":
@@ -456,6 +459,16 @@ func parseDoctorArguments(program string, args []string) (cliOptions, error) {
 		return cliOptions{}, err
 	}
 	return options, nil
+}
+
+func parseStatusArguments(program string, args []string) (cliOptions, error) {
+	if len(args) == 0 {
+		return newCLIOptions(actionStatus), nil
+	}
+	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
+		return newCLIOptions(actionHelp), nil
+	}
+	return cliOptions{}, fmt.Errorf("unexpected status argument '%s'\nUsage: %s status", args[0], program)
 }
 
 func newCLIOptions(action cliAction) cliOptions {
