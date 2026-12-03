@@ -840,9 +840,14 @@ func TestCLIRunnerInteractiveProfile(t *testing.T) {
 		}
 		return []string{"first", "selected"}
 	}
-	runner.selectProfile = func(profiles []string) (string, error) {
-		if strings.Join(profiles, ",") != "first,selected" {
-			t.Errorf("selectProfile() profiles = %v", profiles)
+	runner.inspectCache = func() (credentialcache.Summary, error) { return credentialcache.Summary{}, nil }
+	runner.selectProfile = func(options []ui.ProfileOption) (string, error) {
+		var names []string
+		for _, opt := range options {
+			names = append(names, opt.Name)
+		}
+		if strings.Join(names, ",") != "first,selected" {
+			t.Errorf("selectProfile() profiles = %v", names)
 		}
 		return "selected", nil
 	}
@@ -865,7 +870,8 @@ func TestCLIRunnerInteractiveCancellation(t *testing.T) {
 	runner, stdout, stderr := newTestCLIRunner(t)
 	runner.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
 	runner.getProfiles = func(*ini.File) []string { return []string{"profile"} }
-	runner.selectProfile = func([]string) (string, error) { return "", ui.ErrSelectionCancelled }
+	runner.inspectCache = func() (credentialcache.Summary, error) { return credentialcache.Summary{}, nil }
+	runner.selectProfile = func([]ui.ProfileOption) (string, error) { return "", ui.ErrSelectionCancelled }
 
 	if exitCode := runner.run("radosgw-assume", nil); exitCode != 0 {
 		t.Errorf("run() exit code = %d, want 0", exitCode)
@@ -919,7 +925,8 @@ func TestCLIRunnerFailures(t *testing.T) {
 			configure: func(r *cliRunner) {
 				r.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
 				r.getProfiles = func(*ini.File) []string { return []string{"profile"} }
-				r.selectProfile = func([]string) (string, error) { return "", errors.New("selection failure") }
+				r.inspectCache = func() (credentialcache.Summary, error) { return credentialcache.Summary{}, nil }
+				r.selectProfile = func([]ui.ProfileOption) (string, error) { return "", errors.New("selection failure") }
 			},
 			wantMessage: "Error: selection failure",
 		},
@@ -1100,7 +1107,7 @@ func newTestCLIRunner(t *testing.T) (*cliRunner, *bytes.Buffer, *bytes.Buffer) {
 			t.Fatal("unexpected getProfile() call")
 			return nil, nil
 		},
-		selectProfile: func([]string) (string, error) {
+		selectProfile: func([]ui.ProfileOption) (string, error) {
 			t.Fatal("unexpected selectProfile() call")
 			return "", nil
 		},
@@ -1347,7 +1354,8 @@ func TestCLIRunnerExportFormatsAndTerminalGuard(t *testing.T) {
 		runner.deferInteractiveExport = true
 		runner.loadAWSConfig = func() (*ini.File, error) { return ini.Empty(), nil }
 		runner.getProfiles = func(*ini.File) []string { return []string{"prod"} }
-		runner.selectProfile = func([]string) (string, error) { return "prod", nil }
+		runner.inspectCache = func() (credentialcache.Summary, error) { return credentialcache.Summary{}, nil }
+		runner.selectProfile = func([]ui.ProfileOption) (string, error) { return "prod", nil }
 		runner.getProfile = func(string, *ini.File) (*config.ProfileConfig, error) {
 			return &config.ProfileConfig{
 				EndpointURL: "https://storage.example.com",
