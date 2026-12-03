@@ -1,15 +1,6 @@
 # Kubernetes OIDC Integration with RadosGW
 
-This guide demonstrates how to set up Kubernetes Service Account Token Volume Projection for OIDC authentication with RadosGW using `radosgw-assume`. This setup uses KIND (Kubernetes in Docker) for local development and testing.
-
-## Overview
-
-Kubernetes Service Account Token Volume Projection enables pods to authenticate to external services using OIDC tokens. This integration provides:
-
-- **Pod Identity** - Each pod gets a unique, time-limited identity token
-- **Fine-Grained Access Control** - Control access based on namespace, service account, and audience
-- **Zero Credential Management** - No secrets or keys to manage in pods
-- **Secure Workload Identity** - Tokens are automatically rotated and mounted
+This guide shows how to use Kubernetes Service Account Token Volume Projection for OIDC authentication with RadosGW STS and `radosgw-assume`, using KIND (Kubernetes in Docker) for local testing.
 
 ## Prerequisites
 
@@ -42,21 +33,18 @@ Apply the RBAC configuration to enable unauthenticated access to OIDC discovery 
 kubectl apply -f scripts/oidc-rbac.yaml
 ```
 
-This creates:
-- **ClusterRole** - Permissions to access OIDC discovery endpoints
-
-- **ClusterRoleBinding** - Grants unauthenticated users access to discovery
+This creates a `ClusterRole` and `ClusterRoleBinding` granting `system:unauthenticated` read access to `/.well-known/openid-configuration` and `/openid/v1/jwks`.
 
 ### 3. Verify OIDC Endpoints
 
-Test that the OIDC discovery endpoints are accessible both via kubectl (authenticated) and curl (anonymous):
+Test that the OIDC discovery endpoints are accessible both via `kubectl` and anonymously via `curl`:
 
 ```bash
 # Using kubectl (authenticated access)
 kubectl get --raw /.well-known/openid-configuration
 kubectl get --raw /openid/v1/jwks
 
-# Using curl (anonymous access) - demonstrates public accessibility
+# Using curl (anonymous access)
 curl -k https://kind.example.com:6443/.well-known/openid-configuration
 curl -k https://kind.example.com:6443/openid/v1/jwks
 
@@ -64,8 +52,6 @@ curl -k https://kind.example.com:6443/openid/v1/jwks
 curl -k https://localhost:6443/.well-known/openid-configuration
 curl -k https://localhost:6443/openid/v1/jwks
 ```
-
-The anonymous curl access works because of the RBAC configuration that grants `system:unauthenticated` users access to the OIDC discovery endpoints.
 
 ## Kubernetes OIDC Provider Details
 
@@ -265,14 +251,15 @@ metadata:
 data:
   vault-backup.sh: |
     #!/bin/bash
-    #
-    export DATE=`date +%Y-%m-%d-%H-%M-%S`
-    export VAULT_TOKEN=$(vault write -field=token auth/kubernetes/$K8S_CLUSTER/login role=vault-backup jwt="$(cat "$RADOSGW_OIDC_TOKEN_FILE")")
-    vault operator raft snapshot save /tmp/vaultsnapshot-$DATE.snap
-    eval "$(radosgw-assume -e)"
-    aws s3 cp /tmp/vaultsnapshot-$DATE.snap s3://$S3_BUCKET/
-    rm /tmp/vaultsnapshot-$DATE.snap
-    echo "Completed the backup - " $DATE
+    set -euo pipefail
+    DATE="$(date +%Y-%m-%d-%H-%M-%S)"
+    SNAPSHOT="/tmp/vaultsnapshot-${DATE}.snap"
+    trap 'rm -f "$SNAPSHOT"' EXIT
+    export VAULT_TOKEN
+    VAULT_TOKEN="$(vault write -field=token "auth/kubernetes/${K8S_CLUSTER}/login" role=vault-backup jwt="$(cat "$RADOSGW_OIDC_TOKEN_FILE")")"
+    vault operator raft snapshot save "$SNAPSHOT"
+    radosgw-assume exec -e -- aws s3 cp "$SNAPSHOT" "s3://${S3_BUCKET}/"
+    echo "Completed the backup - ${DATE}"
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -291,7 +278,7 @@ spec:
           - name: vault-backup
             image: registry.example.com/images/tools:1.2.1@sha256:3d8ac580f9a3235c9fdd27cda89717a651e34c9b029ae884d8b3fdbcc7bde2a8
             imagePullPolicy: IfNotPresent
-            command: ['bash', 'vault-backup.sh']
+            command: ['bash', '/vault-backup.sh']
             env:
               - name: K8S_CLUSTER
                 value: kind

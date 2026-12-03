@@ -1,15 +1,6 @@
 # GitHub Actions OIDC Integration with RadosGW
 
-This guide shows how to configure GitHub Actions OIDC provider for secure RadosGW access in CI/CD pipelines using `radosgw-assume`.
-
-## Overview
-
-GitHub Actions provides OIDC tokens that can be used for secure, keyless authentication to external services. This integration enables:
-
-- **Keyless Authentication** - No long-lived secrets in repositories
-- **Fine-Grained Access Control** - Repository and branch-based permissions
-- **Secure CI/CD** - Temporary credentials for each workflow run
-- **Zero Maintenance** - GitHub manages the OIDC provider infrastructure
+This guide shows how to configure GitHub Actions OIDC as an identity provider for RadosGW STS using `radosgw-assume`.
 
 ## GitHub OIDC Provider Details
 
@@ -53,7 +44,7 @@ python3 scripts/manage_oidc_provider.py \
        https://storage.example.com \
        https://token.actions.githubusercontent.com \
        YOUR-ADMIN-USER_KEY_ID YOUR-ADMIN-USER_ACCESS_KEY \
-       client_ids_github.txt \
+       scripts/client_ids_github.txt \
        thumbprints_github.txt \
        true
 ```
@@ -147,16 +138,6 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Debug JWT token
-        id: auth-token
-        run: |
-            export TOKEN=$(curl -sSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL")
-            echo $TOKEN | jq .value | base64
-      - name: Custom audience example
-        id: auth-token-custom
-        run: |
-            export TOKEN=$(curl -sSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=custom.audience")
-            echo $TOKEN | jq .value | base64
       - name: Upload to S3
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -165,14 +146,14 @@ jobs:
           RADOSGW_ROLE_ARN: "arn:aws:iam:::role/examples/GitHubExample"
           RADOSGW_OIDC_AUTH_TYPE: token
         run: |
+          # Append &audience=custom.audience to ACTIONS_ID_TOKEN_REQUEST_URL if using a custom audience.
           export RADOSGW_OIDC_TOKEN=$(curl -sSL -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)
-      
+
           gh release download "${RADOSGW_ASSUME_RELEASE}" \
             --repo fitbeard/radosgw-assume \
             --pattern "*linux-amd64*"
-      
-          tar -zxf radosgw-assume-${RADOSGW_ASSUME_RELEASE}-linux-amd64.tar.gz
-      
-          eval "$(./radosgw-assume -e)"
-          aws s3 sync ./artifacts s3://deployment-bucket/
+
+          tar -zxf "radosgw-assume-${RADOSGW_ASSUME_RELEASE}-linux-amd64.tar.gz"
+
+          ./radosgw-assume exec -e -- aws s3 sync ./artifacts s3://test-bucket/
 ```
