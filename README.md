@@ -34,7 +34,7 @@ It authenticates against an OIDC provider (Keycloak, GitHub Actions, Kubernetes,
 ### Homebrew (macOS/Linux)
 
 ```bash
-brew install fitbeard/radosgw-assume/radosgw-assume
+brew install fitbeard/tap/radosgw-assume
 ```
 
 ### Binary Download
