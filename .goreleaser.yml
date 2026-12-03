@@ -44,7 +44,7 @@ homebrew_casks:
     commit_author:
       name: fitbeard
       email: tadasas@gmail.com
-    commit_msg_template: "Brew formula update for {{ .ProjectName }} version {{ .Tag }}"
+    commit_msg_template: "Brew cask update for {{ .ProjectName }} version {{ .Tag }}"
     homepage: https://github.com/fitbeard/radosgw-assume
     description: CLI tool for AWS STS role assumption with RadosGW.
     hooks:
@@ -55,6 +55,6 @@ homebrew_casks:
           end
     repository:
       owner: fitbeard
-      name: homebrew-radosgw-assume
+      name: homebrew-tap
       branch: main
       token: "{{ .Env.HOMEBREW_GITHUB_API_TOKEN }}"
