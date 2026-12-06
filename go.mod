@@ -7,7 +7,7 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/aws/aws-sdk-go-v2 v1.48.2
 	github.com/aws/aws-sdk-go-v2/service/sts v1.53.2
-	github.com/aws/smithy-go v1.28.11
+	github.com/aws/smithy-go v1.28.13
 	github.com/charmbracelet/x/term v0.2.2
 	golang.org/x/sys v0.50.0
 	gopkg.in/ini.v1 v1.68.0
