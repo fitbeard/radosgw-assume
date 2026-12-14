@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.2](https://github.com/fitbeard/radosgw-assume/compare/v2.1.1...v2.1.2) (2026-12-14)
+
+
+### Miscellaneous
+
+* **deps:** Bump golang.org/x/sys from 0.50.0 to 0.51.0 ([#181](https://github.com/fitbeard/radosgw-assume/issues/181)) ([08b0a70](https://github.com/fitbeard/radosgw-assume/commit/08b0a7003950edff19b4fb6bc9bf74889995800a))
+
 ## [2.1.1](https://github.com/fitbeard/radosgw-assume/compare/v2.1.0...v2.1.1) (2026-12-03)
 
 
